@@ -185,3 +185,10 @@ test('stepping off hands the screen to the DJ, and a muted or lone guest cannot 
   await request('leave', b)
   assert.equal((await listen(a, {cam:'yes'})).phase, 'ask')
 })
+test('the DJ sees the avatar a guest chose on the way in', async t => {
+  const {host} = await start(t)
+  await request('join', {code: host.code, name: 'Ana', look: 4})
+  await request('join', {code: host.code, name: 'Ben', look: 4})
+  const {people} = await request('ping', host)
+  assert.deepEqual(people.map(p => p.look), [4, 4])
+})

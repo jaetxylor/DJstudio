@@ -34,7 +34,7 @@ Tests cover invite links, room lifecycle and capacity, audio delivery, Vibe Cam,
 ## Mix and invite
 
 1. Select **Start lesson**, play A, sync B, play B and slide the crossfader toward B.
-2. Load studio tracks on both decks and select **Go live**. Share **Copy invite** or the six-character code. Each guest opens the invitation, enters a display name and taps **Join & listen**. **Join room** also accepts a pasted link.
+2. Load studio tracks on both decks and select **Go live**. Share **Copy invite** or the six-character code. Each guest opens the invitation, enters a display name, picks an avatar and taps **Join & listen**. **Join room** also accepts a pasted link.
 3. Keep the DJ tab open and in the foreground. Mobile app switching may pause audio. Return to the tab to resume. The DJ can lock or unlock the room, mute reactions and remove guests. Each listener has personal camera, volume, visual intensity and audio-only controls.
 
 The browser sends the actual post-fader stereo mix in 400 ms blocks. Guests join near the latest block with their own jitter buffers. Lighting and cues travel with the mix. The relay keeps eight packet slots. Host and guest sessions have separate credentials. Ending a set clears guests and frames. Rooms expire after ten minutes without host audio or a heartbeat. Guest slots expire after 30 seconds of inactivity.

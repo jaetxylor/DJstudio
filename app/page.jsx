@@ -172,7 +172,7 @@ export default function App(){
    </>}
   </main>
   {dialog&&<Modal title={fields[dialog.kind]} close={close}>
-   {dialog.kind==='join'&&<Join code={joining} join={enter} loading={busy} error={err}/>}
+   {dialog.kind==='join'&&<Join bus={bus} code={joining} join={enter} loading={busy} error={err}/>}
    {dialog.kind==='go'&&<>
     <p>Host a private set in {rooms[bus.show.venue].name} for up to two friends. Share the code after you go live.</p>
     <label className="select siteChoice"><Disc3/><select aria-label="Select venue" value={bus.show.venue} onChange={e=>{bus.show.venue=e.target.value;bus.show.hue=rooms[bus.show.venue].color;refresh()}}>{Object.entries(rooms).map(([id,r])=><option key={id} value={id}>{r.name} · {r.description}</option>)}</select><ChevronDown/></label><div className="notice"><Lock/><span>Only studio tracks can go live. Your microphone and private uploads stay off air.</span></div>

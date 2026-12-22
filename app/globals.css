@@ -473,12 +473,18 @@ input[type=checkbox]{accent-color:var(--a);width:17px;height:17px;margin:0}
 .wardrobe .roomTitle{margin-bottom:8px}
 .wardrobe .roomTitle h2{font-size:1.1rem}
 .profiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.profiles button{position:relative;display:block;border-radius:9px;overflow:hidden;padding:0;min-height:55px;border:1px solid #ffffff26}
+.profiles :is(button,label){position:relative;display:block;border-radius:9px;overflow:hidden;padding:0;min-height:55px;border:1px solid #ffffff26}
 .profiles img{display:block;width:100%;height:clamp(70px,11vh,103px);object-fit:cover}
-.profiles button span{position:absolute;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:space-between;padding:18px 7px 4px;font-size:.84rem;background:linear-gradient(transparent,#07090bee)}
-.profiles button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
-.profiles button:hover{filter:brightness(1.19)}
-.profiles button svg{width:14px}
+.profiles span{position:absolute;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:space-between;padding:18px 7px 4px;font-size:.84rem;background:linear-gradient(transparent,#07090bee)}
+.profiles :is(button[aria-pressed=true],label:has(:checked)){border-color:var(--a);color:var(--a)}
+.profiles :is(button,label):hover{filter:brightness(1.19)}
+.profiles svg{width:14px}
+.profiles label{cursor:pointer}
+.profiles input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}
+.profiles label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+fieldset.field{border:0;padding:0;margin-inline:0;min-width:0}
+.field legend{padding:0;margin-bottom:7px}
+.modal form .primary:disabled{opacity:1;background:#202228;color:var(--sub)}
 .cameraChoice{margin:5px 0}
 .cameraChoice select{width:100%;min-width:177px}
 .venue .options.panel{width:250px;padding:14px 16px;gap:3px}

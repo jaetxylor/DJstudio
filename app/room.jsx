@@ -6,23 +6,28 @@ import {rooms,acts,ShowControls,FloorControls,useStageScreen,StageTray} from './
 import {SlidersHorizontal,Share2,X} from 'lucide-react'
 const names=['Kai','Noa','Zane','Mia','Ash','Rae']
 const lookImage=n=>'/models/look-'+(Number.isInteger(n)&&n>=0&&n<6?n:0)+'.webp'
+const Face=({i,on})=><><img alt="" src={lookImage(i)}/><span>{names[i]}{on&&<Check/>}</span></>
+function keepLook(bus,n){
+ bus.appearance=n
+ try{localStorage.setItem('phase-appearance',String(n))}catch{}
+}
 function Wardrobe({current,select,close}){
  return <section className="wardrobe panel">
   <div className="roomTitle"><h2>My avatar</h2><button className="plain icon" aria-label="Close avatar picker" onClick={close}><X/></button></div>
   <div className="profiles">{names.map((name,i)=>
    <button key={i} title={name} aria-pressed={current===i} aria-label={'Choose '+name} onClick={()=>select(i)}>
-    <img alt="" src={lookImage(i)}/><span>{name}{current===i&&<Check/>}</span>
+    <Face i={i} on={current===i}/>
    </button>)}</div>
  </section>
 }
-export function Join({code,join,loading,error}){
+export function Join({bus,code,join,loading,error}){
  const [name,setName]=useState(''),[value,set]=useState(code||''),[quiet,setQuiet]=useState(false)
- const [invalid,flag]=useState(false)
+ const [invalid,flag]=useState(false),[look,setLook]=useState(bus.appearance)
  function submit(e){
   e.preventDefault()
   const key=parseInvite(value)
   if(!key){flag(true);return}
-  flag(false);join({code:key,name,quiet})
+  flag(false);keepLook(bus,look);join({code:key,name,quiet})
  }
  function edit(raw){
   flag(false)
@@ -32,9 +37,12 @@ export function Join({code,join,loading,error}){
   <label className="field">Room code<input autoFocus={!code} required maxLength={2048} placeholder="6 characters or paste an invite link" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={value} onChange={e=>edit(e.target.value)}
    onPaste={e=>{const key=parseInvite(e.clipboardData?.getData('text/plain'));if(key){e.preventDefault();edit(key)}}}/></label>
   <label className="field">Display name<input autoFocus={!!code} required maxLength={20} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
+  <fieldset className="field" disabled={loading}><legend>Choose your avatar</legend>
+   <div className="profiles">{names.map((name,i)=><label key={i}><input type="radio" name="look" required checked={look===i} onChange={()=>setLook(i)}/><Face i={i} on={look===i}/></label>)}</div>
+  </fieldset>
   <label className="check"><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)}/>Join in audio-only mode</label>
   {(invalid||error)&&<p className="error" role="alert">{invalid?'Enter a six-character code or paste the full invite link.':error}</p>}
-  <button type="submit" className="primary wide" disabled={loading}><Headphones/>{loading?'Connecting…':'Join & listen'}</button>
+  <button type="submit" className="primary wide" disabled={loading||look==null}><Headphones/>{loading?'Connecting…':look==null?'Choose an avatar to join':'Join & listen'}</button>
  </form>
 }
 // Tap together when the ring closes, every fourth beat of the song you hear.
@@ -78,8 +86,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
  const choose=n=>{
   if(guest)room.look=n
   else bus.show.look=n
-  bus.appearance=n;pick(false);refresh()
-  try{localStorage.setItem('phase-appearance',String(n))}catch{}
+  keepLook(bus,n);pick(false);refresh()
   if(!free)setCam(guest?(world?'Walk':venue==='prism'?'Floor':'Booth'):'Decks')
  }
  const cameras=world?(guest?['Walk','Floor','Decks','Booth']:['Floor','Decks','Booth','Walk']):free?(venue==='prism'?['Floor','Booth','Balcony']:['Floor','Booth','Balcony','Gallery']):(venue==='prism'?['Floor','Decks','Rail']:['Floor','Decks','Gallery','Booth','Rail'])
