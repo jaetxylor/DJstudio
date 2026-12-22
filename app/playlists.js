@@ -28,7 +28,7 @@ export function restoreSource(entry){
 export function localRecord(row,fetchAudio){
  const {name,artist,genre,key,language,energy,bpm,phase,peaks,duration}=row.meta
  return {
-  id:row.id,private:true,revision:row.revision,fetchAudio,
+  id:row.id,private:true,revision:row.revision,fetchAudio,fileName:row.fileName,
   name:text(name)||text(row.fileName).replace(/\.[^.]+$/,'')||'Private audio',
   artist:text(artist)||'Private practice',genre:text(genre)||'Local',key:text(key)||'—',
   language:text(language),energy,bpm,phase,peaks,duration
@@ -109,7 +109,15 @@ export function matchSlots(songs,files){
  return files.map(file=>{
   const name=text(file.fileName).replace(/\.[^.]+$/,'')
   const candidates=[file.slot,titles.get(clean((file.meta.artist||'')+(file.meta.name||''))),titles.get(clean(file.meta.name)),titles.get(clean(name)),titles.get(clean(name.replace(/^\d+[\s._-]+/,'')))]
-  const slot=candidates.find(i=>Number.isInteger(i)&&!!songs[i]&&!used.has(i))
+  const slot=candidates.find((i,index)=>{
+   if(!Number.isInteger(i)||!songs[i]||used.has(i))return false
+   // Explicit pairings take precedence. Never fall back to a title-only
+   // match that conflicts with the artist or version in a file's tags.
+   if(index===0)return true
+   const artist=clean(file.meta.artist),title=clean(file.meta.name)
+   return (!artist||!clean(songs[i].artist)||artist===clean(songs[i].artist))&&
+    (!title||title===clean(songs[i].name))
+  })
   if(slot!==undefined)used.add(slot)
   return {...file,slot}
  })

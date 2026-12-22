@@ -144,6 +144,10 @@ class Deck{
   this.shifter.connect(this.input)
   if(this.playing){this.env.disconnect();this.env.connect(this.shifter)}
  }
+ updateTags(patch){
+  if(this.track.bpm!==patch.bpm)this.synced=this.other.synced=false
+  this.track={...this.track,...patch}
+ }
  load(track){
   if(this.bus.live&&track.private)throw Error('End the live room before loading a private track.')
   this.stop()
