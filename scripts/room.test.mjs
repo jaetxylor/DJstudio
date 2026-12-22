@@ -120,3 +120,68 @@ test('no old audio is replayed while a new guest waits for the DJ to return', as
   await request('push', {...host, seq:2, data:'back', meta:{track:'Test', beat:1, bpm:124, level:0.6}})
   assert.deepEqual((await request('listen', guest)).packets.map(p=>p.data), ['back'])
 })
+
+async function onCam(t) {
+  const room = await start(t)
+  const a = await room.join('Lily'), b = await room.join('Alex')
+  const listen = (guest, payload) => request('listen', {...guest, ...payload}).then(r => r.cam)
+  return {...room, a, b, listen, begin: status => request('cam', room.host, status)}
+}
+test('vibe cam asks both guests in private and shows them only after two yeses', async t => {
+  const {a, b, listen, begin, host} = await onCam(t)
+  assert.equal((await begin()).cam.phase, 'ask')
+  assert.equal((await listen(a)).mine, 'ask')
+  assert.equal((await listen(a, {cam:'yes'})).mine, 'yes')
+  const other = await listen(b), seen = (await request('ping', host)).cam
+  assert.equal(other.mine, 'ask')
+  assert.equal('mine' in seen, false)
+  const pair = await listen(b, {cam:'yes'})
+  assert.equal(pair.phase, 'pair')
+  assert.deepEqual(pair.slots, [1, 2])
+})
+test('a no and no answer look identical to everyone else', async t => {
+  const views = []
+  for (const answer of [{cam:'no'}, {}]) {
+    const {a, b, listen, begin, host, advance} = await onCam(t)
+    await begin()
+    await listen(a, {cam:'yes'})
+    await listen(b, answer)
+    const during = [(await request('ping', host)), await listen(a)]
+    advance(10_001)
+    // Too late to change anything.
+    await listen(b, {cam:'yes'})
+    views.push(JSON.stringify([...during, await request('ping', host), await listen(a)]).replace(/\d{12,}/g, 't'))
+    assert.equal((await listen(a)).phase, 'dj')
+    t.mock.restoreAll()
+  }
+  assert.equal(views[0], views[1])
+})
+test('a high five needs two taps on the same song beat', async t => {
+  const {a, b, listen, begin, advance} = await onCam(t)
+  await begin()
+  await listen(a, {five:1}); await listen(b, {five:1})
+  await listen(a, {cam:'yes'}); await listen(b, {cam:'yes'})
+  assert.equal((await listen(a, {five:32})).five, false)
+  assert.equal((await listen(b, {five:36})).five, false)
+  advance(900)
+  assert.equal((await listen(a, {five:36.4})).five, true)
+  advance(8_001)
+  assert.equal((await listen(a)).phase, undefined)
+})
+test('stepping off hands the screen to the DJ, and a muted or lone guest cannot be asked', async t => {
+  const {a, b, listen, begin, advance, host} = await onCam(t)
+  await begin()
+  await listen(a, {cam:'yes'}); await listen(b, {cam:'yes'})
+  assert.equal((await listen(a, {cam:'no'})).phase, 'dj')
+  await begin(409)
+  advance(25_000)
+  await listen(a); await listen(b)
+  advance(26_000)
+  await request('mute', {...host, target:1, value:true})
+  await listen(a); await listen(b)
+  await begin(409)
+  await request('mute', {...host, target:1, value:false})
+  await begin()
+  await request('leave', b)
+  assert.equal((await listen(a, {cam:'yes'})).phase, 'ask')
+})

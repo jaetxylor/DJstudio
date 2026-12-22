@@ -22,6 +22,11 @@ export function meta(bus,delay=0){
 }
 export const dj={id:'dj',role:'dj',color:'#df9dff',name:'DJ',x:0,z:0}
 export const reaction={dance:'Dance',jump:'Jump',wave:'Wave',cheer:'Cheer',hands:'Hands up'}
+// The beat you hear right now. Guests get it a few times per second, so count on between updates.
+export function heard(room){
+ const m=room.frame
+ return (m?.beat||0)+(room.frameTime?Math.min(.5,(performance.now()-room.frameTime)/1000)*(m?.bpm||120)/60:0)
+}
 export async function connect(bus,options,update,ended){
  const host=!options.code
  if(!host&&bus.appearance!=null)options={...options,look:bus.appearance}
@@ -40,7 +45,7 @@ export async function connect(bus,options,update,ended){
  try{auth=await api(host?{op:'create'}:{...options,op:'join'})}catch(e){bus.live=false;throw e}
  const room={host,look:bus.appearance??auth.slot,code:auth.code,slot:auth.slot,people:[dj],frame:null,locked:false,active:true,status:host?'live':'buffering',events:[],received:0}
  let heartbeat,lastAudio=Date.now(),pinging=false
- let cleanup,timer,latest=0,stamp=0,lastGood=Date.now(),inFlight=0,vol,action=null,move,seen=new Set()
+ let cleanup,timer,latest=0,stamp=0,lastGood=Date.now(),inFlight=0,vol,action=null,move,answer,tap,seen=new Set()
  function leave(reason){
   if(!room.active)return
   room.active=false;bus.live=false;cleanup?.();clearTimeout(timer)
@@ -93,6 +98,7 @@ export async function connect(bus,options,update,ended){
   if(res.now<stamp||!room.active)return
   stamp=res.now
   room.people=[dj,...res.people.map(p=>({...p,id:'g'+p.slot,role:'guest',color:p.slot===1?'#53ffdc':'#ff985b',until:Date.now()+(p.until-res.now)}))]
+  room.cam=res.cam&&{...res.cam,end:Date.now()+res.cam.left,restEnd:Date.now()+res.cam.rest}
   room.events=room.events.filter(ev=>ev.expires>Date.now())
   for(const p of res.people){
    const id=p.slot+':'+p.until
@@ -131,6 +137,8 @@ export async function connect(bus,options,update,ended){
   })
   cleanup=()=>{listener.close();vol.disconnect();meter.disconnect()}
   room.react=a=>{action=a;pollNow()}
+  room.answer=a=>{answer=a;pollNow()}
+  room.five=()=>{tap=heard(room);pollNow()}
   const bound=v=>Math.min(1,Math.max(-1,v))
   room.moveTo=p=>{move={x:bound(p.x),z:bound(p.z)};pollNow()}
   room.walk=(x,z)=>{
@@ -144,17 +152,17 @@ export async function connect(bus,options,update,ended){
   function pollNow(){if(room.active&&!busy){clearTimeout(timer);poll()}}
   async function poll(){
    if(!room.active)return
-   const start=performance.now(),a=action,pos=move
-   action=null;move=null;busy=true
+   const start=performance.now(),a=action,pos=move,cam=answer,five=tap
+   action=null;move=null;answer=tap=undefined;busy=true
    try{
-    const res=await api({...auth,op:'listen',look:room.look,after:Math.max(0,latest-1),action:a,move:pos})
+    const res=await api({...auth,op:'listen',look:room.look,after:Math.max(0,latest-1),action:a,move:pos,cam,five})
     if(!room.active)return
     if(res.packets.some(p=>p.seq>latest))lastAudio=Date.now()
     listener.push(res.packets)
     for(const p of res.packets)latest=Math.max(latest,p.seq)
     room.received=latest;room.status=Date.now()-lastAudio>4000?'waiting':listener.status;members(res)
-   }catch(e){failure(e)}
-   finally{busy=false;if(room.active)timer=setTimeout(poll,action||move?0:Math.max(50,300-(performance.now()-start)))}
+   }catch(e){answer??=cam;failure(e)}
+   finally{busy=false;if(room.active)timer=setTimeout(poll,action||move||tap!=null?0:Math.max(50,300-(performance.now()-start)))}
   }
   poll()
  }

@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {ChevronDown, Maximize, Minimize, Disc3, Music2, Volume2, HandMetal, PartyPopper, ChevronUp, ChevronLeft, ChevronRight, ChevronsUp, Pause, Play, Hand, Sun, ScanLine, Wind, Monitor, Activity, Timer, X} from 'lucide-react'
+import {ChevronDown, Maximize, Minimize, Disc3, Music2, Volume2, HandMetal, PartyPopper, ChevronUp, ChevronLeft, ChevronRight, ChevronsUp, Pause, Play, Hand, Sun, ScanLine, Wind, Monitor, Activity, Timer, X, Camera} from 'lucide-react'
 export const rooms={
  prism:{name:'Prism Room',description:'Original club',color:'#9862ff',defaultCamera:'Floor'},
  zouk:{name:'Orbit',description:'Inspired by Zouk Singapore',color:'#438cff',defaultCamera:'Floor'},
@@ -12,8 +12,9 @@ export const rooms={
 }
 export const acts={dance:Music2,cheer:PartyPopper,wave:Hand,jump:ChevronsUp,hands:HandMetal}
 const swatches=['#9862ff','#ec429b','#1beccc','#438cff','#ff903e']
-export function ShowControls({bus,refresh}){
+export function ShowControls({bus,room,refresh}){
  const update=(k,v)=>{bus.show[k]=v;refresh()}
+ const cam=room?.cam,wait=cam?.phase?0:Math.ceil((cam?.restEnd-Date.now())/1000)||0,few=(room?.people.filter(p=>p.role==='guest'&&!p.muted).length||0)<2
  return <>
   <label className="siteChoice select"><Disc3/><select value={bus.show.venue||'prism'} onChange={e=>{
    const venue=e.target.value
@@ -22,6 +23,7 @@ export function ShowControls({bus,refresh}){
   <div className="showBtns">{[['lights',Sun,'Lights'],['lasers',ScanLine,'Lasers'],['smoke',Wind,'Smoke'],['led',Monitor,'LED'],['reactive',Activity,'Beat']].map(([k,Icon,label])=><button aria-pressed={bus.show[k]} key={k} className={bus.show[k]?'lit':''} onClick={()=>update(k,!bus.show[k])}><Icon/>{label}</button>)}</div>
   <div className="colors"><span>Light colour</span>{swatches.map((c,i)=><button key={c} style={{background:c}} aria-label={['Violet','Pink','Mint','Blue','Amber'][i]+' lights'} aria-pressed={c===bus.show.hue} onClick={()=>update('hue',c)}>{c===bus.show.hue&&<span className="swatchSelected"/>}</button>)}</div>
   <div className="calls"><button onClick={()=>{bus.call={text:'Hands up!',end:Date.now()+4000};refresh()}}><HandMetal/>Hands up</button><button onClick={()=>{bus.call={text:'Count',end:Date.now()+4000};refresh()}}><Timer/>Countdown</button></div>
+  <button className={'wide vibeButton'+(cam?.phase?' lit':'')} disabled={few||!!cam?.phase||wait>0} onClick={()=>room.manage('cam').catch(()=>{})}><Camera/>Vibe Cam<small>{cam?.phase?'On now':few?'Needs two guests':wait>0?'Ready in '+wait+'s':'Puts two guests on screen, if both say yes'}</small></button>
  </>
 }
 export function FloorControls({room}){
@@ -92,7 +94,7 @@ export function StageTray({room,bus,refresh,close,play}){
  return <div className="panel stageTray">
   <div className="roomTitle"><h2>{guest?'Dance floor':'Show controls'}</h2><button className="plain icon" onClick={close} aria-label="Hide controls"><X/></button></div>
   {guest?<><FloorControls room={room}/><div className="miniMix"><Volume2/><input aria-label="Listening volume" type="range" min="0" max="1" step=".01" value={room.volume} onChange={e=>room.adjust(+e.target.value)}/></div></>:<>
-    <ShowControls bus={bus} refresh={refresh}/>
+    <ShowControls bus={bus} room={room} refresh={refresh}/>
     <div className="miniMix">{bus.decks.map(d=><button key={d.i} className={d.i?'deckB':'deckA'} onClick={()=>play(d)} aria-label={(d.playing?'Pause ':'Play ')+(d.i?'B':'A')}>{d.playing?<Pause/>:<Play/>}{d.i?'B':'A'}</button>)}
     <input type="range" min="0" max="1" step=".001" value={bus.cross} aria-label="Crossfader" onChange={e=>{bus.setCross(+e.target.value);refresh()}}/></div>
   </>}

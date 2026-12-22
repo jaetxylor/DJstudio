@@ -14,6 +14,7 @@ npm ci
 npm run build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_misty_vertigo.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_yummy_newton_destine.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_wakeful_gravity.sql
 npm run dev
 ```
 
@@ -28,7 +29,7 @@ Install FFmpeg on your PATH for the audio tests. In a POSIX shell, run
 PHASE_TRACKS=public/music node --test scripts/*.test.mjs
 ```
 
-Tests cover invite links, room lifecycle and capacity, audio delivery, playlist imports, recommendations and camera geometry. Room tests run the actual route against in-memory SQLite with the supplied migrations.
+Tests cover invite links, room lifecycle and capacity, audio delivery, Vibe Cam, playlist imports, recommendations and camera geometry. Room tests run the actual route against in-memory SQLite with the supplied migrations.
 
 ## Mix and invite
 
@@ -47,6 +48,7 @@ The browser sends the actual post-fader stereo mix in 400 ms blocks. Guests join
 - **Up next** recommends studio tracks and permitted local files by tempo, key, genre, energy and vocal language. Edit tags to correct missing data. The on-device regression model uses authored transition examples and up to 48 feedback patterns. Links, playlist exports and track names are excluded from model inputs. **Reset learning** clears feedback.
 - Orbit and Midway interpret Zouk Singapore and MARQUEE Singapore. Each uses two generated views with limited parallax. Prism uses one. See `app/projection.js` for camera geometry. Free camera uses a procedural WebGL2 scene. The default views support software rendering. See [avatar credits](public/models/CREDITS.txt). In fullscreen, tap to reveal **Show** for the DJ or **Dance** for a guest.
 - Neon Club, Rooftop, Beach, Forest and Space are walkable. The DJ picks one under **Show controls**, also mid-set, and every guest follows. Guests walk with WASD, the arrow keys or by tapping the floor. Shift runs, dragging looks around. The DJ avatar stays at the decks, but the DJ can roam with the **Walk** camera. These rooms need WebGL2. The code is in `app/world`; `map.js` holds walls and coordinates.
+- **Vibe Cam** under **Show controls** needs two guests who are not muted. Each gets a private prompt for ten seconds. If both accept, their avatars go on the big screen and can high five by tapping within 0.6 of a beat of each other. Otherwise the screen shows the DJ, and nobody is told who declined. Either guest can step off, and the next round opens a minute after the last one started. Phase's older venues and audio-only mode show a small picture card instead of the big screen.
 
 ## Deployment
 

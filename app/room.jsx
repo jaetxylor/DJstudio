@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react'
 import {Volume2,Users,LogOut,Copy,Lock,LockOpen,AudioLines,Radio,Hand,HandMetal,ScanLine,Flashlight,Wind,Timer,Monitor,Mic2,Music2,ThumbsUp,ChevronsUp,ChevronDown,ChevronLeft,ChevronUp,ChevronRight,VolumeX,UserMinus,Settings2,Waypoints,Camera,AudioWaveform,Activity,PartyPopper,Headphones,Sun,Check,Play} from 'lucide-react'
-import {dj,meta,reaction} from './live'
+import {dj,heard,meta,reaction} from './live'
 import {inviteLink,parseInvite} from './invite.js'
 import {rooms,acts,ShowControls,FloorControls,useStageScreen,StageTray} from './venue-ui'
 import {SlidersHorizontal,Share2,X} from 'lucide-react'
@@ -36,6 +36,35 @@ export function Join({code,join,loading,error}){
   {(invalid||error)&&<p className="error" role="alert">{invalid?'Enter a six-character code or paste the full invite link.':error}</p>}
   <button type="submit" className="primary wide" disabled={loading}><Headphones/>{loading?'Connecting…':'Join & listen'}</button>
  </form>
+}
+// Tap together when the ring closes, every fourth beat of the song you hear.
+function HighFive({room}){
+ const ring=useRef(null),[count,setCount]=useState(''),[tapped,setTapped]=useState(false)
+ useEffect(()=>{
+  let raf
+  const draw=()=>{
+   raf=requestAnimationFrame(draw)
+   const beat=((heard(room)%4)+4)%4
+   ring.current?.style.setProperty('--ring',String(1+(4-beat)*.16))
+   setCount(beat<.6?'Now!':String(4-Math.floor(beat)))
+  }
+  draw()
+  return()=>cancelAnimationFrame(raf)
+ },[room])
+ useEffect(()=>{if(!tapped)return;const t=setTimeout(()=>setTapped(false),700);return()=>clearTimeout(t)},[tapped])
+ return <button className="primary five" onPointerDown={()=>{setTapped(true);room.five()}} onKeyDown={e=>{if(!e.repeat&&(e.key==='Enter'||e.key===' ')){setTapped(true);room.five()}}}><i ref={ring} aria-hidden="true"/><Hand/>High five<b aria-hidden="true">{tapped?'Tapped':count}</b></button>
+}
+function VibeCam({room,picture}){
+ const {phase,slots,mine,five,end}=room.cam,pair=phase==='pair'?slots.map(s=>room.people.find(p=>p.slot===s)).filter(Boolean):[]
+ const other=pair.find(p=>p.slot!==room.slot),onScreen=!room.host&&!!slots?.includes(room.slot)
+ return <div className="vibe" role="status">
+  {picture&&pair.length===2&&<div className="vibePair">{pair.map(p=><img key={p.id} src={lookImage(p.look)} alt=""/>)}<b>{pair.map(p=>p.name).join(' × ')}</b>{five&&<span>High five!</span>}</div>}
+  {mine==='ask'&&<div className="vibeCard panel"><b>Go on Vibe Cam?</b><p>If someone else says yes too, you both go on the big screen. A no stays private.</p>
+   <div><button className="primary" onClick={()=>room.answer('yes')}>I’m in</button><button onClick={()=>room.answer('no')}>Not now</button><small aria-hidden="true">{Math.max(0,Math.ceil((end-Date.now())/1000))}s</small></div></div>}
+  {mine==='yes'&&<div className="vibeCard panel"><b>You’re in</b><p>Watch the big screen.</p></div>}
+  {onScreen&&!five&&<div className="vibeCard panel"><b>You and {other?.name} are on screen</b><p>Tap together when the ring closes.</p><div className="fiveRow"><HighFive room={room}/><button onClick={()=>room.answer('no')}>Step off</button></div></div>}
+  {onScreen&&five&&<div className="vibeCard panel"><b>High five, {other?.name}!</b></div>}
+ </div>
 }
 function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
  const frame=room&&!room.host?room.frame:meta(bus),call=room?.status==='stalled'?null:frame?.call
@@ -78,9 +107,9 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
    if(guest&&scene.stroll)room.stroll=scene.stroll
    function draw(){
     const m=room&&!room.host?room.frame:meta(bus)
-    const beat=(m?.beat||0)+(room&&!room.host&&room.frameTime?Math.min(.5,(performance.now()-room.frameTime)/1000)*(m?.bpm||120)/60:0)
+    const beat=room&&!room.host?heard(room):m?.beat||0
     const people=(room?.people||[dj]).map(p=>p.id==='dj'?{...p,look:m?.show?.look??0}:p.slot===room?.slot?{...p,look:room.look}:p)
-    inst.update({...props.current,...m,beat,selfId:room?.slot?'g'+room.slot:'dj',people})
+    inst.update({...props.current,...m,beat,selfId:room?.slot?'g'+room.slot:'dj',people,cam:room?.cam})
    }
    draw();timer=setInterval(draw,65)
   }).catch(()=>{if(!disposed)fallback()})
@@ -104,6 +133,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
   {room?.host&&room.status==='paused'&&<button className="resumeMix onStage" onClick={()=>bus.unlock().catch(()=>{})}><Play/>Resume live audio</button>}
   {guest&&room.status==='waiting'&&<div className="waitForDJ" role="status">You’re in. Waiting for the DJ’s audio.</div>}
   {call&&<div className="call">{call.text==='Count'?(call.left>1?call.left-1:'DROP!'):call.text}</div>}
+  {room?.cam?.phase&&<VibeCam room={room} picture={!world||muted3D}/>}
   <div className="reactions">{room?.events.map(e=>{const Icon=acts[e.action]||Hand;return <div key={e.id}><Icon/>{e.name} · {reaction[e.action]}</div>})}</div>
   {screen.full&&screen.tray&&<StageTray room={room} bus={bus} refresh={refresh} play={play} close={()=>screen.setTray(false)}/>}
   <div className="stageBottom"><div><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small>{world&&camera==='Walk'&&!muted3D&&<small className="walkHint">Drag to look. Tap or WASD to walk.</small>}</div>
@@ -156,7 +186,7 @@ export function RoomPanel({bus,room,refresh,notify,go,quiet,setQuiet,play}){
   </div>
   <div className="panel control">
   <div className="roomTitle"><h2>{guest?'Dance floor':'Show controls'}</h2><span><Users/>{room?.people.length||1} / 3</span></div>
-  {guest?<FloorControls room={room}/>:<ShowControls bus={bus} refresh={refresh}/>}
+  {guest?<FloorControls room={room}/>:<ShowControls bus={bus} room={room} refresh={refresh}/>}
   {room?<div className="roomManager">
    <div className="invite"><b className="roomCode">{room.code}</b>
     {!guest&&<><button disabled={room.locked} title="Copy code" aria-label="Copy code" onClick={()=>share(false)}><Copy/></button><button disabled={room.locked} onClick={()=>share(true)}>Copy invite</button>

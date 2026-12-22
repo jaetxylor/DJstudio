@@ -15,6 +15,13 @@
       "when": 1797914430196,
       "tag": "0001_yummy_newton_destine",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797920039141,
+      "tag": "0002_wakeful_gravity",
+      "breakpoints": true
     }
   ]
 }

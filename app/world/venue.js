@@ -81,7 +81,7 @@ const glowMaterial = (mirror) => new ShaderMaterial({
 });
 /** What the big screen shows. Drawn to a small texture that also feeds the booth panel and the floor reflection. */
 class Screen {
- target = new WebGLRenderTarget(960, 422, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, depthBuffer: false });
+ target = new WebGLRenderTarget(960, 422, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, samples: 4 });
  canvas = Object.assign(document.createElement('canvas'), { width: 1440, height: 634 });
  text = new CanvasTexture(this.canvas);
  scene = new Scene();
@@ -192,6 +192,7 @@ export class Venue extends Group {
  hall = new Group();
  frame = new Group();
  rig = new Group();
+ lift = 0;
  wheel = new Group();
  cabins = [];
  heads = [];
@@ -440,7 +441,7 @@ export class Venue extends Group {
  }
  update(time, beat, energy, lights = 1, lasers = 1) {
   const A = shared.uA.value, B = shared.uB.value, g = this.beams.geometry, a = (n) => g.getAttribute(n);
-  this.rig.position.set(0, 6.75 + Math.sin(time * 0.21) * 0.45, -0.6);
+  this.rig.position.set(0, 6.75 + this.lift + Math.sin(time * 0.21) * 0.45, -0.6);
   this.rig.rotation.set(Math.sin(time * 0.17) * 0.11, time * 0.05, Math.cos(time * 0.13) * 0.11);
   this.rig.updateMatrixWorld();
   this.wheel.rotation.z = time * 0.09;

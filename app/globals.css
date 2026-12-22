@@ -518,3 +518,20 @@ input[type=checkbox]{accent-color:var(--a);width:17px;height:17px;margin:0}
 .shownInvite textarea{resize:none;flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-all;user-select:all;border-radius:8px;border:1px solid var(--line);background:#0f1115;color:#c8dfe6;padding:9px 11px;font:500 .88rem/1.35 'DM Sans Variable',sans-serif}
 .shownInvite button{flex-shrink:0}
 @media(max-width:480px){.shownInvite textarea{font-size:1rem;height:84px}.hosting .invite{gap:5px;flex-wrap:wrap}.hosting .roomCode{font-size:1.07rem}}
+
+.vibeButton{margin-top:9px;min-height:44px;flex-wrap:wrap}
+.vibeButton small{color:var(--sub);font-weight:400}
+.vibe{position:absolute;z-index:1;inset:auto 0 18px;display:grid;justify-items:center;gap:10px;padding:0 14px;pointer-events:none}
+.vibe>*{pointer-events:auto}
+.vibeCard{padding:12px 16px;max-width:370px;text-align:center;background:#101117e6;box-shadow:0 7px 22px #000a}
+.vibeCard>b{font:700 1.1rem var(--display)}
+.vibeCard p{margin:5px 0 0;font-size:.88rem;color:#d5d3df}
+.vibeCard>div{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.vibeCard>.fiveRow{gap:34px;margin:16px 0 6px;padding:0 6px 0 24px}
+.five{position:relative;min-height:52px;padding:0 20px;touch-action:manipulation}
+.five i{position:absolute;inset:0;border:2px solid var(--a);border-radius:inherit;transform:scale(var(--ring,1));opacity:.75;pointer-events:none}
+.five b{min-width:3.7em}
+.vibePair{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:#101117e6}
+.vibePair img{height:92px;border-radius:9px}
+.vibePair span{color:var(--a);font-weight:700}
+@media(max-width:600px){.vibe{bottom:66px}.vibeCard{padding:9px 12px}.vibeCard p{font-size:.8rem}}

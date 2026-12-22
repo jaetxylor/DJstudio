@@ -10,6 +10,7 @@ import {SCENES,toWorld,toRoom,solid,step} from './map.js'
 import {scenery} from './scenery.js'
 import {SKY} from './sky.js'
 import {STAGE,Venue} from './venue.js'
+import {CLAP,Confetti,VibeCam} from './vibe.js'
 
 const {clamp,euclideanModulo}=THREE.MathUtils
 // Light of the open sky, and how thick the haze is.
@@ -33,7 +34,9 @@ export function createClub(container,_venue,onMove){
  const open=new THREE.HemisphereLight(0xffffff,0x2a2434,2.4),key=new THREE.DirectionalLight(0xffe2cc,1.7),left=new THREE.DirectionalLight(),right=new THREE.DirectionalLight()
  key.position.set(1,5,7);left.position.set(-6,4,-5);right.position.set(6,4,-5)
  scene.add(sky,venue,open,key,left,right)
- const cast=createHumans(scene)
+ const cast=createHumans(scene),party=new Confetti(700,[13,7,15])
+ party.position.set(0,0,2);scene.add(party)
+ let vibe=null
  const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4})
  const composer=new EffectComposer(renderer,target),bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.5,.65,.9)
  const finish=new ShaderPass({
@@ -162,6 +165,8 @@ export function createClub(container,_venue,onMove){
   shared.uA.value.lerp(new THREE.Color(hue),dt*2);shared.uB.value.lerp(new THREE.Color(PARTNER[hue]||'#ffffff'),dt*2)
   shared.uLed.value.copy(shared.uA.value).lerp(shared.uB.value,.5+.5*Math.sin(beat*.2)).multiplyScalar((.42+.08*kick)*led)
   left.color.copy(shared.uA.value);right.color.copy(shared.uB.value);left.intensity=right.intensity=.4+1.6*lights
+  // The rig rises for Vibe Cam, so it never hides the pair.
+  venue.lift+=((state.cam?.phase?2.8:0)-venue.lift)*(1-Math.exp(-dt*1.5))
   venue.update(time,beat,energy,lights,show.lasers!==false&&!calm?gain:0)
 
   const own=state.selfId==='dj'?null:state.selfId,mine=own&&state.people?.find(p=>p.id===own)
@@ -178,8 +183,12 @@ export function createClub(container,_venue,onMove){
   shoot(dt,calm?0:time)
   const body=own&&cast.roots.get(own)
   if(body)body.visible=!walking()||reach>.9
-  if(led)venue.screen.render(renderer)
+  const cam=state.cam?.phase?state.cam:null
+  // Vibe Cam borrows the big screen, even when the DJ has it switched off.
+  if(cam){vibe??=new VibeCam();vibe.render(renderer,venue.screen.target,cam,state.people||[],danceClock,time,dt,calm)}
+  else if(led)venue.screen.render(renderer)
   else{renderer.setRenderTarget(venue.screen.target);renderer.clear();renderer.setRenderTarget(null)}
+  party.run(cam?.five&&!calm?vibe.since-CLAP:-1)
   composer.render(dt)
   keepUp(real)
  }
@@ -220,7 +229,7 @@ export function createClub(container,_venue,onMove){
   disposed=true;cancelAnimationFrame(raf)
   canvas.removeEventListener('webglcontextlost',fail)
   for(const [el,name,fn] of events)el.removeEventListener(name,fn)
-  observer.disconnect();visibility.disconnect();cast.dispose()
+  observer.disconnect();visibility.disconnect();cast.dispose();vibe?.dispose()
   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose()})
   const {screen}=venue
   screen.target.dispose();screen.text.dispose();screen.material.dispose()
