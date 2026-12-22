@@ -1,48 +1,41 @@
 import {useState,useRef,useEffect} from 'react'
-import {Volume2,Users,LogOut,Copy,Lock,LockOpen,AudioLines,Radio,Hand,HandMetal,ScanLine,Flashlight,Wind,Timer,Monitor,Mic2,Music2,ThumbsUp,ChevronsUp,ChevronDown,ChevronLeft,ChevronUp,ChevronRight,VolumeX,UserMinus,Settings2,Waypoints,Camera,AudioWaveform,Activity,PartyPopper,Headphones,Sun,Check,Play} from 'lucide-react'
+import {Volume2,Users,LogOut,Copy,Lock,LockOpen,AudioLines,Radio,Hand,HandMetal,ScanLine,Flashlight,Wind,Timer,Monitor,Mic2,Music2,ThumbsUp,ChevronsUp,ChevronDown,ChevronLeft,ChevronUp,ChevronRight,VolumeX,UserMinus,Settings2,Waypoints,Camera,AudioWaveform,Activity,PartyPopper,Headphones,Sun,Play} from 'lucide-react'
 import {dj,heard,meta,reaction} from './live'
 import {inviteLink,parseInvite} from './invite.js'
 import {rooms,acts,ShowControls,FloorControls,useStageScreen,StageTray} from './venue-ui'
 import {SlidersHorizontal,Share2,X} from 'lucide-react'
-const names=['Kai','Noa','Zane','Mia','Ash','Rae']
-const lookImage=n=>'/models/look-'+(Number.isInteger(n)&&n>=0&&n<6?n:0)+'.webp'
-const Face=({i,on})=><><img alt="" src={lookImage(i)}/><span>{names[i]}{on&&<Check/>}</span></>
+import {Wardrobe,lookImage} from './wardrobe'
+import {Modal} from './modal'
 function keepLook(bus,n){
  bus.appearance=n
  try{localStorage.setItem('phase-appearance',String(n))}catch{}
 }
-function Wardrobe({current,select,close}){
- return <section className="wardrobe panel">
-  <div className="roomTitle"><h2>My avatar</h2><button className="plain icon" aria-label="Close avatar picker" onClick={close}><X/></button></div>
-  <div className="profiles">{names.map((name,i)=>
-   <button key={i} title={name} aria-pressed={current===i} aria-label={'Choose '+name} onClick={()=>select(i)}>
-    <Face i={i} on={current===i}/>
-   </button>)}</div>
- </section>
-}
 export function Join({bus,code,join,loading,error}){
  const [name,setName]=useState(''),[value,set]=useState(code||''),[quiet,setQuiet]=useState(false)
- const [invalid,flag]=useState(false),[look,setLook]=useState(bus.appearance)
+ const [invalid,flag]=useState(false),[look,setLook]=useState(bus.appearance),[dressing,dress]=useState(false)
  function submit(e){
   e.preventDefault()
   const key=parseInvite(value)
   if(!key){flag(true);return}
-  flag(false);keepLook(bus,look);join({code:key,name,quiet})
+  flag(false)
+  if(!dressing){dress(true);return}
+  keepLook(bus,look);join({code:key,name,quiet})
  }
  function edit(raw){
   flag(false)
   set(parseInvite(raw)||raw.toUpperCase().trimStart())
  }
  return <form onSubmit={submit}>
+  {!dressing?<>
   <label className="field">Room code<input autoFocus={!code} required maxLength={2048} placeholder="6 characters or paste an invite link" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={value} onChange={e=>edit(e.target.value)}
    onPaste={e=>{const key=parseInvite(e.clipboardData?.getData('text/plain'));if(key){e.preventDefault();edit(key)}}}/></label>
   <label className="field">Display name<input autoFocus={!!code} required maxLength={20} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
-  <fieldset className="field" disabled={loading}><legend>Choose your avatar</legend>
-   <div className="profiles">{names.map((name,i)=><label key={i}><input type="radio" name="look" required checked={look===i} onChange={()=>setLook(i)}/><Face i={i} on={look===i}/></label>)}</div>
-  </fieldset>
   <label className="check"><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)}/>Join in audio-only mode</label>
+  </>:<Wardrobe value={look} change={setLook} live={!quiet} disabled={loading}/>}
   {(invalid||error)&&<p className="error" role="alert">{invalid?'Enter a six-character code or paste the full invite link.':error}</p>}
-  <button type="submit" className="primary wide" disabled={loading||look==null}><Headphones/>{loading?'Connecting…':look==null?'Choose an avatar to join':'Join & listen'}</button>
+  {dressing?<div className="joinRow"><button type="button" disabled={loading} onClick={()=>dress(false)}><ChevronLeft/>Back</button>
+   <button type="submit" className="primary" disabled={loading||look==null}><Headphones/>{loading?'Connecting…':look==null?'Pick an avatar':'Join & listen'}</button></div>
+  :<button type="submit" className="primary wide">Next: your avatar<ChevronRight/></button>}
  </form>
 }
 // Tap together when the ring closes, every fourth beat of the song you hear.
@@ -86,7 +79,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
  const choose=n=>{
   if(guest)room.look=n
   else bus.show.look=n
-  keepLook(bus,n);pick(false);refresh()
+  keepLook(bus,n);refresh()
   if(!free)setCam(guest?(world?'Walk':venue==='prism'?'Floor':'Booth'):'Decks')
  }
  const cameras=world?(guest?['Walk','Floor','Decks','Booth']:['Floor','Decks','Booth','Walk']):free?(venue==='prism'?['Floor','Booth','Balcony']:['Floor','Booth','Balcony','Gallery']):(venue==='prism'?['Floor','Decks','Rail']:['Floor','Decks','Gallery','Booth','Rail'])
@@ -129,7 +122,9 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
   <div className="stageTop"><div className="indicator"><i className={'dot '+(room?.status||'')}/>{room?(room.status==='live'?'LIVE':room.status==='buffering'?'Connecting':room.status==='waiting'?'Waiting':room.status==='paused'?'Paused':'Reconnecting'):'Preview'}</div>
   {!muted3D&&<button className="lookButton" aria-label="My avatar" title="My avatar" onClick={()=>{screen.setTray(false);setOptions(false);pick(!picking)}}><img alt="" src={lookImage(look)}/><span>Avatar</span></button>}
   <button aria-label="View settings" onClick={()=>{pick(false);screen.setTray(false);setOptions(!options)}}><Settings2/>View</button>{screen.button}</div>
-  {picking&&<Wardrobe current={look} select={choose} close={()=>pick(false)}/>}
+  {picking&&<Modal title="My avatar" close={()=>pick(false)}><Wardrobe value={look} change={choose}/>
+   {!guest&&<p className="muted">Guests see your dance when you’re on DJ cam.</p>}
+   <button className="primary wide" onClick={()=>pick(false)}>Done</button></Modal>}
   {options&&<div className="options panel"><b>My view</b><label className="check"><input type="checkbox" checked={muted3D} onChange={e=>{setFailed(false);setMuted3D(e.target.checked)}}/>Audio only</label>
    {!muted3D&&<>
     <label className="select cameraChoice"><Camera/><select aria-label="Camera" value={camera} onChange={e=>setCam(e.target.value)}>{cameras.map(n=><option key={n} value={n}>{({Decks:'DJ close-up',Gallery:'Wide reverse',Booth:'Booth view',Rail:'Side rail',Floor:'Dance floor',Walk:'Walk around'})[n]||n}</option>)}</select><ChevronDown/></label>

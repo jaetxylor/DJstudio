@@ -468,20 +468,28 @@ input[type=checkbox]{accent-color:var(--a);width:17px;height:17px;margin:0}
 .stageTop .lookButton,.expanded .stageTop .lookButton{padding-left:6px;gap:8px}
 .lookButton img,.member .fanPic{display:block;background:#202229;border-radius:50%;width:26px;height:26px;object-fit:cover;border:1px solid #ffffff5c}
 .member .fanPic{width:24px;height:24px}
-.wardrobe.panel,.venue .options.panel{position:absolute;right:16px;max-width:calc(100% - 32px);bottom:auto;top:63px;max-height:calc(100% - 75px);overflow:auto;background:#101117ed;backdrop-filter:blur(17px);z-index:6;box-shadow:0 18px 34px #0007}
-.wardrobe.panel{width:308px;padding:12px 16px 16px}
-.wardrobe .roomTitle{margin-bottom:8px}
-.wardrobe .roomTitle h2{font-size:1.1rem}
-.profiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.profiles :is(button,label){position:relative;display:block;border-radius:9px;overflow:hidden;padding:0;min-height:55px;border:1px solid #ffffff26}
-.profiles img{display:block;width:100%;height:clamp(70px,11vh,103px);object-fit:cover}
-.profiles span{position:absolute;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:space-between;padding:18px 7px 4px;font-size:.84rem;background:linear-gradient(transparent,#07090bee)}
-.profiles :is(button[aria-pressed=true],label:has(:checked)){border-color:var(--a);color:var(--a)}
-.profiles :is(button,label):hover{filter:brightness(1.19)}
-.profiles svg{width:14px}
-.profiles label{cursor:pointer}
-.profiles input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}
-.profiles label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+.venue .options.panel{position:absolute;right:16px;max-width:calc(100% - 32px);bottom:auto;top:63px;max-height:calc(100% - 75px);overflow:auto;background:#101117ed;backdrop-filter:blur(17px);z-index:6;box-shadow:0 18px 34px #0007}
+.wardrobe .field{margin-bottom:13px}
+.wardrobe .field>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.wardrobe .dance>div{grid-template-columns:repeat(4,1fr)}
+.wardrobe .dance label{font-size:.78rem}
+.wardrobe .field:disabled{opacity:.43}
+.wardrobe label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:9px;overflow:hidden;border:1px solid #ffffff26;cursor:pointer;font-size:.84rem;font-weight:600;text-align:center}
+.wardrobe label:hover{filter:brightness(1.19)}
+.wardrobe label:has(:checked){border-color:var(--a);color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}
+.wardrobe label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+.wardrobe input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}
+.wardrobe label img{display:block;width:100%;height:58px;object-fit:cover}
+.wardrobe label i{width:24px;height:24px;border-radius:50%;border:1px solid #ffffff5c}
+.tryOn{position:relative;height:clamp(180px,32vh,330px);margin-bottom:13px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,#3b2c63,#101117 72%)}
+.tryOn canvas{position:absolute;inset:0;width:100%;height:100%}
+.tryOn img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .2s}
+.tryOn.ready img{opacity:0}
+.tryOn b{position:absolute;left:14px;top:10px;font-size:1.1rem}
+.modal .tryOn p{display:grid;place-items:center;height:100%;margin:0}
+.joinRow{display:flex;gap:9px}
+.joinRow button{min-height:46px}
+.joinRow .primary{flex:1}
 fieldset.field{border:0;padding:0;margin-inline:0;min-width:0}
 .field legend{padding:0;margin-bottom:7px}
 .modal form .primary:disabled{opacity:1;background:#202228;color:var(--sub)}
@@ -490,14 +498,13 @@ fieldset.field{border:0;padding:0;margin-inline:0;min-width:0}
 .venue .options.panel{width:250px;padding:14px 16px;gap:3px}
 .options.panel .check{margin:3px 0;min-height:27px}
 .options.panel input[type=range]{margin:4px 0 8px}
-.venue.expanded .wardrobe,.venue.expanded .options.panel{top:calc(max(env(safe-area-inset-top),18px) + 55px);max-height:calc(100% - 99px)}
+.venue.expanded .options.panel{top:calc(max(env(safe-area-inset-top),18px) + 55px);max-height:calc(100% - 99px)}
 @media(max-width:1080px){.stageTop .lookButton span{display:none}.stageTop .lookButton,.expanded .stageTop .lookButton{padding:4px 6px}.stageTop{gap:5px}}
 @media(max-width:730px){
  .venue{min-height:344px}
  .stageBottom,.stageTop{left:12px;right:12px}
  .stageTop button,.stageTop .indicator,.expanded .stageTop button{padding-inline:9px}
  .stageTop .indicator,.stageTop button{font-size:.8rem}
- .profiles img{height:86px}
  .stageBottom,.expanded .stageBottom{gap:6px}
  .stageBottom>div,.expanded .stageBottom>div{flex:1;min-width:0}
  .stageBottom b{font-size:1.08rem}

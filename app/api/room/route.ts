@@ -34,7 +34,8 @@ export async function POST(req:Request){
  try{b=JSON.parse(raw)}catch{return fail('Invalid request')}
  if(!b||typeof b!=='object')return fail('Invalid request')
  const {op,code,secret,slot}=b
- const look=Number.isInteger(b.look)&&b.look>=0&&b.look<6?b.look:null
+ // Person, outfit and dance in one number: see app/avatar.js.
+ const look=Number.isInteger(b.look)&&b.look>=0&&b.look<144?b.look:null
  if(op==='create'){
   const code=codeOf(),secret=crypto.randomUUID()
   await db.batch<Record<string,unknown>>([sql("DELETE FROM rooms WHERE code IN (SELECT code FROM rooms WHERE updated < ? LIMIT 8)",stale),sql("INSERT INTO rooms(code,secret,updated) VALUES(?,?,?)",code,secret,now)])
