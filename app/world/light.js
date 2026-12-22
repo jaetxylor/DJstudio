@@ -6,6 +6,8 @@ export const shared = {
  uTime: { value: 0 }, uBeat: { value: 0 }, uKick: { value: 0 },
  /** Position in SCENES. uSky is the light of the open sky, uAir how thick the haze is. */
  uScene: { value: 0 }, uSky: { value: new Color('#1b2140') }, uAir: { value: 1 },
+ /** Strength of the show buttons: neon and wash, big screen, floor smoke. */
+ uLights: { value: 1 }, uScreen: { value: 1 }, uSmoke: { value: 0 },
  uA: { value: new Color('#ff2d8a') }, uB: { value: new Color('#22c8ff') }, uLed: { value: new Color() },
  uSpotP: { value: Array.from({ length: HEADS }, () => new Vector3()) },
  uSpotD: { value: Array.from({ length: HEADS }, () => new Vector3(0, -1, 0)) },
@@ -18,7 +20,7 @@ export const NOISE = /* glsl */ `
 export const LIGHT = /* glsl */ `
   uniform vec3 uA, uB, uLed, uSpotP[${HEADS}], uSpotD[${HEADS}], uSpotC[${HEADS}];
   uniform vec3 uSky;
-  uniform float uTime, uBeat, uKick, uScene, uAir;
+  uniform float uTime, uBeat, uKick, uScene, uAir, uLights, uSmoke;
   vec3 lamp(vec3 L, vec3 light, vec3 N, vec3 V, vec3 alb, float rough, float wrap) {
  float d = max((dot(N, L) + wrap) / (1. + wrap), 0.), g = exp2(1. + 8. * (1. - rough));
  float s = pow(max(dot(N, normalize(L + V)), 0.), g) * (g + 2.) * .012 * step(0., dot(N, L));
@@ -30,9 +32,9 @@ export const LIGHT = /* glsl */ `
  float d2 = dot(q, q); vec3 L = q / sqrt(d2);
  c += lamp(L, uLed * 2.6 * max(-L.z, 0.) * 40. / (40. + d2), N, V, alb, rough, .35);
  q = vec3(-9., 7.5, 3.) - P; d2 = dot(q, q);
- c += lamp(q / sqrt(d2), uA * 34. / (24. + d2), N, V, alb, rough, .25);
+ c += lamp(q / sqrt(d2), uA * uLights * 34. / (24. + d2), N, V, alb, rough, .25);
  q = vec3(9., 7.5, 3.) - P; d2 = dot(q, q);
- c += lamp(q / sqrt(d2), uB * 34. / (24. + d2), N, V, alb, rough, .25);
+ c += lamp(q / sqrt(d2), uB * uLights * 34. / (24. + d2), N, V, alb, rough, .25);
  c += lamp(normalize(vec3(0., 6., 13.) - P), vec3(.34, .3, .32), N, V, alb, rough, .4);
  for (int i = 0; i < ${HEADS}; i++) {
    q = uSpotP[i] - P; d2 = dot(q, q); L = q / sqrt(d2);
@@ -42,5 +44,5 @@ export const LIGHT = /* glsl */ `
   }
   vec3 haze(vec3 c, vec3 P) {
  float d = distance(P, cameraPosition), side = smoothstep(-10., 10., P.x);
- return mix(c, mix(uA, uB, side) * .05 + uLed * .05 * smoothstep(8., -10., P.z), 1. - exp(-d * .026 * uAir));
+ return mix(c, mix(uA, uB, side) * .05 * uLights + uLed * .05 * smoothstep(8., -10., P.z), 1. - exp(-d * .026 * uAir));
   }`;

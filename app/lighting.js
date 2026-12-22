@@ -1,6 +1,7 @@
 // Fixtures are in the calibrated camera's pixel coordinates. Keep the moving
 // heads, lens blooms and receiving pools together as the viewer moves.
 import {E,F,W,H,surface} from './projection.js'
+import {PARTNER} from './show.js'
 const {sin,cos,PI,min,max}=Math
 const stars=Array.from({length:66},(_,i)=>[.5+.5*sin(33*i+1),.5+.5*cos(71*i-.4),i*5%11])
 const cache=new Map()
@@ -16,10 +17,10 @@ function glow(c,x,y,w,h,col,power){
  c.globalAlpha=min(1,power)
  c.drawImage(cache.get(col),x-w,y-h,2*w,2*h)
 }
-export function renderLighting(c,spec,view,show,t,pulse,intensity,reduced){
+export function renderLighting(c,spec,view,show,t,on,reduced){
  const {k,x,y,dx,dy}=view
  const hue=['#9862ff','#ec429b','#1beccc','#438cff','#ff903e'].includes(show.hue)?show.hue:spec.tint
- const light=show.lights?intensity:0
+ const partner=PARTNER[hue]||'#aacbff',light=on.lights
  const rear=!!spec.rear
  const pos=(a,b,d=surface(spec,a,b))=>[a-F*dx/d,b+F*dy/d]
  c.save()
@@ -28,30 +29,26 @@ export function renderLighting(c,spec,view,show,t,pulse,intensity,reduced){
  const line=(a,b,width,col,p)=>{
   c.globalAlpha=min(1,p);c.lineWidth=width;c.strokeStyle=col;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()
  }
- if(!show.led||light>0)for(const strip of spec.led){
+ if(on.led)for(const strip of spec.led){
    c.save();c.beginPath()
    strip.forEach(([u,v],i)=>c[i?'lineTo':'moveTo'](...pos(u,v)))
    c.closePath();c.clip()
-   if(!show.led){
-    c.fillStyle='#05050d';c.globalAlpha=.85;c.fillRect(0,0,W,H)
-   }else{
-    c.globalCompositeOperation='screen'
-    const width=strip[1][0]-strip[0][0],sx=strip[0][0]+width*(.48+.52*sin(t*.81)),sy=(strip[0][1]+strip[2][1])*.5
-    glow(c,sx,sy,490,230,hue,light*(.51+.37*pulse))
-    for(let i=0;i<3;i++)line([sx+i*10+20,sy-400],[sx+i*10-20,sy+400],i?3:29,hue,.08*light)
-   }
+   c.globalCompositeOperation='screen'
+   const width=strip[1][0]-strip[0][0],sx=strip[0][0]+width*(.48+.52*sin(t*.81)),sy=(strip[0][1]+strip[2][1])*.5
+   glow(c,sx,sy,490,230,hue,on.led*.9)
+   for(let i=0;i<3;i++)line([sx+i*10+20,sy-400],[sx+i*10-20,sy+400],i?3:29,hue,.09*on.led)
    c.restore()
  }
  c.globalCompositeOperation='lighter'
  if(light>0){
-  const pow=light*(.8+.31*pulse)
+  const pow=light*1.1*(1+.35*on.smoke)
   glow(c,836,390,1090,544,hue,pow*.13)
   for(const side of [1,-1]){
    const m=x=>side>0?x:W-x
    for(let j=0;j<spec.rig.length;j++){
     const [ax,ay]=spec.rig[j],src=pos(m(ax),ay)
     const end=pos(m(471+349*cos(t*.72+j*1.81+side*.12)),818+65*sin(j*1.78+t*.68))
-    const col=j%2===0?'#aacbff':hue
+    const col=j%2===0?partner:hue
     const grad=c.createLinearGradient(...src,...end)
     grad.addColorStop(0,col+'aa');grad.addColorStop(.42,col+'26');grad.addColorStop(1,col+'08')
     for(const r of [27,70,121]){
@@ -73,24 +70,24 @@ export function renderLighting(c,spec,view,show,t,pulse,intensity,reduced){
    }
   }
  }
- if(!reduced&&show.lasers&&intensity>0){
+ if(on.lasers>0){
   for(const side of [1,-1]){
    const start=pos(side===1?spec.emit[0]:W-spec.emit[0],spec.emit[1])
-   const col=side===1?hue:'#81cfff'
+   const col=side===1?hue:partner
    const endX=side===1?1730:-70
    for(let j=0;j<5;j++){
     const end=pos(endX,182+52*j+sin(t*.94+j*.19+side*.19)*142,4.1)
-    const p=intensity*(.52+.17*pulse)
+    const p=on.lasers*.8
     line(start,end,14,col,p*.044);line(start,end,4.3,col,p*.15);line(start,end,1.08,col,p)
    }
-   glow(c,...start,78,80,col,.7*intensity);glow(c,...start,93,6,'#dbf4ff',.86*intensity)
+   glow(c,...start,78,80,col,.85*on.lasers);glow(c,...start,93,6,'#dbf4ff',on.lasers)
   }
  }
- if(!reduced&&show.smoke){
+ if(on.smoke>0){
   for(let i=0;i<24;i++){
    const a=t*.63+i*3.1
    const x=116+i*61+105*sin(a*.35),y=686+74*cos(a)
-   glow(c,x,y,330+80*sin(a),166+64*cos(a),i%2?'#dce5ff':hue,.21*intensity)
+   glow(c,x,y,330+80*sin(a),166+64*cos(a),i%2?'#dce5ff':hue,.25*on.smoke)
   }
  }
  if(!reduced&&light>0)for(const [ax,ay,i] of stars){

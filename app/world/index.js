@@ -5,6 +5,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 import {createHumans} from '../humans.js'
+import {PARTNER,showLevels} from '../show.js'
 import {shared} from './light.js'
 import {SCENES,toWorld,toRoom,solid,step} from './map.js'
 import {scenery} from './scenery.js'
@@ -15,8 +16,6 @@ import {CLAP,Confetti,VibeCam} from './vibe.js'
 const {clamp,euclideanModulo}=THREE.MathUtils
 // Light of the open sky, and how thick the haze is.
 const WEATHER={club:['#39456e',1],rooftop:['#2a3252',.3],beach:['#5a3a44',.3],forest:['#2c4a5c',.45],space:['#4a4a78',.12]}
-// The second light colour that goes with each swatch in the show controls.
-const PARTNER={'#9862ff':'#ff5a2a','#ec429b':'#1fb6ff','#1beccc':'#c02bff','#438cff':'#ff2f9a','#ff903e':'#6a4bff'}
 const WALK=2.2,RUN=4.8,SEND_EVERY=300
 const KEYS={KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
 const turnTo=(from,to,k)=>from+(euclideanModulo(to-from+Math.PI,Math.PI*2)-Math.PI)*k
@@ -157,17 +156,18 @@ export function createClub(container,_venue,onMove){
   if(playing&&Number.isFinite(state.beat))danceClock=state.beat+Math.min(.48,(now-updated)/1000)*hz
   else danceClock+=dt*hz
   // The light follows half the tempo of very fast songs. No strobe, and nothing near a brightness change that can trigger seizures.
-  const beat=danceClock*(calm?.25:hz>2.5?.5:1),reactive=show.reactive!==false&&playing&&!calm
-  const kick=reactive?Math.exp(-euclideanModulo(beat,1)*3.2):.3,energy=reactive?.5+.4*level:.45
-  const gain=clamp(state.intensity??1,0,1)*(calm?.65:1),lights=show.lights!==false?gain:0,led=show.led!==false?gain:0
+  const beat=danceClock*(calm?.25:hz>2.5?.5:1),on=showLevels(state,danceClock,calm)
   const hue=/^#[\da-f]{6}$/i.test(show.hue)?show.hue:'#9862ff'
-  shared.uBeat.value=beat;shared.uKick.value=kick;shared.uAir.value=WEATHER[where][1]*(show.smoke&&!calm?1.7:1)
+  shared.uBeat.value=beat;shared.uKick.value=on.pulse;shared.uLights.value=on.lights*1.3;shared.uScreen.value=on.led*1.3
+  // Smoke rolls in and clears. Without it the air is almost clean.
+  const smoke=shared.uSmoke.value+=(on.smoke-shared.uSmoke.value)*(1-Math.exp(-dt*2))
+  shared.uAir.value=WEATHER[where][1]*(.15+1.8*smoke)
   shared.uA.value.lerp(new THREE.Color(hue),dt*2);shared.uB.value.lerp(new THREE.Color(PARTNER[hue]||'#ffffff'),dt*2)
-  shared.uLed.value.copy(shared.uA.value).lerp(shared.uB.value,.5+.5*Math.sin(beat*.2)).multiplyScalar((.42+.08*kick)*led)
-  left.color.copy(shared.uA.value);right.color.copy(shared.uB.value);left.intensity=right.intensity=.4+1.6*lights
+  shared.uLed.value.copy(shared.uA.value).lerp(shared.uB.value,.5+.5*Math.sin(beat*.2)).multiplyScalar(.6*on.led)
+  left.color.copy(shared.uA.value);right.color.copy(shared.uB.value);left.intensity=right.intensity=.15+2.2*on.lights
   // The rig rises for Vibe Cam, so it never hides the pair.
   venue.lift+=((state.cam?.phase?2.8:0)-venue.lift)*(1-Math.exp(-dt*1.5))
-  venue.update(time,beat,energy,lights,show.lasers!==false&&!calm?gain:0)
+  venue.update(time,beat,on.lights,on.lasers)
 
   const own=state.selfId==='dj'?null:state.selfId,mine=own&&state.people?.find(p=>p.id===own)
   if(mine&&!me.joined)Object.assign(me,toWorld(mine),{joined:true})
@@ -186,8 +186,7 @@ export function createClub(container,_venue,onMove){
   const cam=state.cam?.phase?state.cam:null
   // Vibe Cam borrows the big screen, even when the DJ has it switched off.
   if(cam){vibe??=new VibeCam();vibe.render(renderer,venue.screen.target,cam,state.people||[],danceClock,time,dt,calm)}
-  else if(led)venue.screen.render(renderer)
-  else{renderer.setRenderTarget(venue.screen.target);renderer.clear();renderer.setRenderTarget(null)}
+  else venue.screen.render(renderer)
   party.run(cam?.five&&!calm?vibe.since-CLAP:-1)
   composer.render(dt)
   keepUp(real)

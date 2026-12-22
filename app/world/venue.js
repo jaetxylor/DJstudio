@@ -73,7 +73,7 @@ const glowMaterial = (mirror) => new ShaderMaterial({
  fragmentShader: `${LIGHT} uniform float uMirror; varying vec3 vP; varying vec4 vM;
  void main() {
    if (uMirror > .5 && uScene < .5 && (vP.z - 15.) * (cameraPosition.z - 15.) < 0.) discard; // The back wall hides these.
-   vec3 c = vM.x > 1.5 ? vec3(1., .62, .3) : mix(uA, uB, vM.x);
+   vec3 c = vM.x > 1.5 ? vec3(1., .62, .3) : mix(uA, uB, vM.x) * (.04 + uLights);
    float chase = .5 + .5 * sin((vP.z + vP.y * .7 + abs(vP.x) * .5) * .9 + uBeat * 1.5708);
    c = c * vM.y * mix(1., .18 + 1.1 * chase * chase, vM.z) + vM.y * .06;
    gl_FragColor = vec4(haze(c, vP) * (uMirror > .5 ? .35 : 1.), 1.);
@@ -90,7 +90,7 @@ class Screen {
  material = new ShaderMaterial({
   uniforms: { ...shared, uText: { value: this.text } }, depthTest: false,
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `uniform sampler2D uText; uniform vec3 uA, uB; uniform float uTime, uBeat, uKick; varying vec2 vUv; ${NOISE}
+  fragmentShader: `uniform sampler2D uText; uniform vec3 uA, uB; uniform float uTime, uBeat, uKick, uScreen; varying vec2 vUv; ${NOISE}
    vec3 tunnel(vec2 p) { float r = length(p * vec2(1., 1.25)), a = atan(p.y, p.x), z = .55 / (r + .05) + uBeat * .25;
   float ring = smoothstep(.12, .0, abs(fract(z) - .5)), spoke = smoothstep(.96, 1., cos(a * 12. + z * .6));
   return (mix(uA, uB, .5 + .5 * sin(z * 1.6)) * (ring + spoke * .5)) * smoothstep(.04, .5, r); }
@@ -110,7 +110,7 @@ class Screen {
    void main() { vec2 p = (vUv * 2. - 1.) * vec2(2.27, 1.); float k = uBeat / 32., f = floor(k);
   vec3 c = mix(show(f, p), show(f + 1., p), smoothstep(.94, 1., k - f));
   vec4 t = texture2D(uText, vUv);
-  gl_FragColor = vec4(mix(c * (.62 + .1 * uKick) * (1. - .55 * smoothstep(1.1, .2, length(p * vec2(.6, 1.5)))), t.rgb * .62, t.a), 1.); }`,
+  gl_FragColor = vec4(mix(c * .68 * (1. - .55 * smoothstep(1.1, .2, length(p * vec2(.6, 1.5)))), t.rgb * .62, t.a) * uScreen, 1.); }`,
  });
  constructor() { this.text.colorSpace = SRGBColorSpace; this.scene.add(new Mesh(new PlaneGeometry(2, 2), this.material)); this.write('', '', []); }
  render(renderer) { renderer.setRenderTarget(this.target); renderer.render(this.scene, this.camera); renderer.setRenderTarget(null); }
@@ -407,7 +407,7 @@ export class Venue extends Group {
    c = mix(shade(vP, n, V, vec3(.36, .27, .18) * (.6 + .6 * g) * mix(1., .45, smoothstep(-1., .6, shore)), .9), shade(vP, wn, V, vec3(.01, .05, .07), .15), sea) + foam * uSky * .8; N = mix(N, wn, sea); wet = sea * 1.6; }
     if (uScene > 2.5 && uScene < 3.5) { float g = noise(vP.xz * 2.) * .6 + noise(vP.xz * 23.) * .4; vec3 n = normalize(vec3(noise(vP.xz * 9.) - .5, 1.1, noise(vP.xz * 9. + 5.) - .5));
    c = shade(vP, n, V, mix(vec3(.05, .09, .03), vec3(.12, .08, .045), smoothstep(.35, .7, noise(vP.xz * .5))) * (.4 + g), .95); wet = 0.; }
-    if (uScene > 3.5) { vec2 q = abs(fract(vP.xz / 2.4) - .5); float line = smoothstep(.485, .495, max(q.x, q.y)); c += line * mix(uA, uB, .5 + .5 * sin(vP.z * .4 - uBeat * .8)) * (.35 + .2 * uKick); }
+    if (uScene > 3.5) { vec2 q = abs(fract(vP.xz / 2.4) - .5); float line = smoothstep(.485, .495, max(q.x, q.y)); c += line * mix(uA, uB, .5 + .5 * sin(vP.z * .4 - uBeat * .8)) * .45 * uLights; }
     float fresnel = .16 + .84 * pow(1. - max(V.y, 0.), 4.), shine = min(1., wet * fresnel * (1. - .45 * wear) * (1. - .7 * seam));
     vec3 R = reflect(-V, N); float t = (${Z.toFixed(1)} - vP.z) / min(R.z, -.001); vec3 hit = vP + R * t;
     vec2 uv = vec2(hit.x / ${W.toFixed(1)} + .5, (hit.y - ${(Y - H / 2).toFixed(2)}) / ${H.toFixed(1)}), edge = smoothstep(vec2(-.06), vec2(.05), uv) * smoothstep(vec2(1.06), vec2(.95), uv);
@@ -429,17 +429,37 @@ export class Venue extends Group {
     vec3 side = normalize(cross(iTo - iFrom, cameraPosition - p)); float w = mix(iWide.x, iWide.y, vUv.y);
     if (vThin > .5) w = max(w, distance(p, cameraPosition) * .0011);
     vP = p + side * vUv.x * w; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
-   fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vP, vC; varying float vThin; ${NOISE}
+   fragmentShader: `uniform float uTime, uSmoke; varying vec2 vUv; varying vec3 vP, vC; varying float vThin; ${NOISE}
   void main() { float x = vUv.x, a = exp(-x * x * 3.6) * max(1. - x * x, 0.);
-    float smoke = .45 + .8 * noise(vP.xy * .9 + vec2(uTime * .14, vP.z * .7)) * noise(vP.zy * 1.9 - vec2(uTime * .2, 0.)) * 1.7;
+    float smoke = .7 + uSmoke * 1.6 * noise(vP.xy * .9 + vec2(uTime * .14, vP.z * .7)) * noise(vP.zy * 1.9 - vec2(uTime * .2, 0.)) * 1.7;
     float fall = vThin > .5 ? .7 : pow(max(1. - vUv.y, 0.), 1.7) + .05 * (1. - vUv.y);
     gl_FragColor = vec4(vC * a * fall * smoke, 1.); }`,
   }));
   this.beams.frustumCulled = false;
   this.beams.renderOrder = 5;
   this.add(this.beams);
+  // Floor smoke: a few soft sheets close to the ground, so it rolls around people's legs.
+  this.smoke = new Group();
+  const sheet = new PlaneGeometry(44, 44).rotateX(-Math.PI / 2), fog = new ShaderMaterial({
+   uniforms: shared, transparent: true, depthWrite: false, side: DoubleSide,
+   vertexShader: 'varying vec3 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+   fragmentShader: `uniform vec3 uA, uB, uSky, uLed; uniform float uTime, uSmoke, uLights; varying vec3 vP; ${NOISE}
+  void main() { vec2 p = vP.xz * .32 + vec2(uTime * .09, vP.y * 2.3 - uTime * .05);
+    float n = noise(p + noise(p * 1.9 - uTime * .06) * 1.3) * .65 + noise(p * 3.1 + uTime * .08) * .35;
+    float a = smoothstep(.15 + vP.y * .3, .7, n) * smoothstep(21., 9., length(vP.xz)) * (1. - vP.y * .6) * smoothstep(.4, 2.5, distance(vP, cameraPosition));
+    vec3 c = vec3(.13) + uSky * .6 + mix(uA, uB, smoothstep(-8., 8., vP.x)) * .22 * uLights + uLed * .3;
+    gl_FragColor = vec4(c, a * .5 * uSmoke); }`,
+  });
+  for (const y of [0.08, 0.22, 0.38, 0.56, 0.76, 1]) {
+   const m = new Mesh(sheet, fog);
+   m.position.y = y;
+   m.renderOrder = 3;
+   this.smoke.add(m);
+  }
+  this.add(this.smoke);
  }
- update(time, beat, energy, lights = 1, lasers = 1) {
+ update(time, beat, lights, lasers) {
+  this.smoke.visible = shared.uSmoke.value > .01;
   const A = shared.uA.value, B = shared.uB.value, g = this.beams.geometry, a = (n) => g.getAttribute(n);
   this.rig.position.set(0, 6.75 + this.lift + Math.sin(time * 0.21) * 0.45, -0.6);
   this.rig.rotation.set(Math.sin(time * 0.17) * 0.11, time * 0.05, Math.cos(time * 0.13) * 0.11);
@@ -478,18 +498,17 @@ export class Venue extends Group {
    if (!up) {
     shared.uSpotP.value[i].copy(from);
     shared.uSpotD.value[i].copy(d);
-    shared.uSpotC.value[i].copy(colour).multiplyScalar((0.55 + 0.6 * energy) * lights);
+    shared.uSpotC.value[i].copy(colour).multiplyScalar(1.4 * lights);
    }
    from.addScaledVector(d, 0.33);
-   put(i, from.clone().addScaledVector(d, long), colour, (up ? 0.55 : 0.42) * (0.5 + energy * 0.6) * lights, 0.11, up ? 0.85 : 1.05);
+   put(i, from.clone().addScaledVector(d, long), colour, (up ? 0.7 : 0.55) * lights, 0.11, up ? 0.85 : 1.05);
   });
-  // Two laser fans above the screen corners, always over people's heads.
+  // Two laser fans cross in front of the screen. They start above the DJ and only climb, so they never reach a face.
   for (let i = 0; i < 28; i++) {
-   const s = i < 14 ? -1 : 1, n = (i % 14) / 13 - 0.5;
-   from.set(s * 7.2, 8.7, -9.4);
-   const fan = n * (0.9 + 0.5 * Math.sin(t * 0.25)), tilt = 0.02 + 0.2 * Math.sin(t * 0.5 + s) * (look === 1 ? n * 3 : 1);
-   aim.set(Math.sin(fan - s * 0.35), tilt - 0.05, Math.cos(fan - s * 0.35)).multiplyScalar(25);
-   put(HEADS + 4 + i, aim.add(from), s < 0 ? B : A, look === 0 ? 0 : 0.95 * energy * lasers, 0.012, 0.02);
+   const s = i < 14 ? -1 : 1, n = (i % 14) / 13;
+   from.set(s * 7.2, 3.9, -8.6);
+   aim.set(-s, 0.02 + n * (0.42 + 0.16 * Math.sin(t * 0.5 + s)), 0.22 + 0.16 * Math.sin(t * 0.25 + s)).setLength(20);
+   put(HEADS + 4 + i, aim.add(from), s < 0 ? B : A, 2.2 * lasers, 0.016, 0.03);
   }
   for (const n of ['iFrom', 'iTo', 'iColour', 'iWide'])
    a(n).needsUpdate = true;

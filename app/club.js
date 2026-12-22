@@ -1,4 +1,5 @@
 import {createHumans} from './humans.js'
+import {showLevels} from './show.js'
 import * as THREE from 'three';
 
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
@@ -63,7 +64,7 @@ const floorFragment = uniforms + `
       c+=lights*ripple*reflection*mix(tint(3.),hue,.6);
       if(house>1.5)c+=tint(5.)*.14*panel*led;
     }
-    c*=.35+.65*intensity+level*.09+pulse*.09;
+    c*=.35+.65*intensity;
     c*=streak*(1.-seam*.51);
     gl_FragColor=vec4(c,1.);
   }
@@ -76,7 +77,7 @@ const screenFragment = uniforms + `
     vec2 p=(coord-.5)*2.;
     vec3 neon=mix(tint(0.),tint(1.),smoothstep(-1.,1.,p.x));
     vec3 c=vec3(.017,.013,.039);
-    if(led>.5){
+    if(led>0.){
       if(strip>3.5){
         // Mirrored tile highlights around the overhead canopy.
         vec2 pixel=floor(coord*vec2(26.,16.));
@@ -147,7 +148,7 @@ const screenFragment = uniforms + `
         float px=clamp(1.-fwidth(coord.y)*120.,0.,1.);
         c*=1.-.18*px*(1.-smoothstep(.0,.14,fract(coord.y*120.)));
       }
-      c*=.46+.54*intensity+level*.13+pulse*.12;
+      c*=.3+.85*led+level*.13;
     }
     gl_FragColor=vec4(c,1.);
   }
@@ -161,10 +162,10 @@ const hazeFragment = uniforms + `
     float a=texture2D(grain, p*vec2(.026,.012)+vec2(time*.002,-time*.001)).r;
     float b=texture2D(grain, p*vec2(.054,.04)+vec2(-time*.003,-time*.0023)+a*.005).r;
     float w=pow(.64*a+.36*b,2.);
-    float edge=sin(p.x*3.14159)*(1.-smoothstep(.18,1.,p.y));
+    float edge=sin(p.x*3.14159)*smoothstep(0.,.22,p.y)*(1.-smoothstep(.18,1.,p.y));
     vec3 c=mix(tint(0.),tint(1.),p.x);
     c=mix(c,hue,.35);
-    gl_FragColor=vec4(c,smoke*edge*(.08+.66*w)*intensity*(.35+lights*.65));
+    gl_FragColor=vec4(c,smoke*edge*(.3+1.3*w)*(.75+lights*.25));
   }
 `;
 
@@ -182,22 +183,22 @@ const beamVertex = uniforms + `
     vec3 end=(modelMatrix*vec4(endPoint,1.)).xyz;
     float phase=position.z;
     mode=kind;
-    float amount=.28+lights*(.72+pulse*.19);
+    float amount=.06+lights*1.1;
     if(kind>.5 && kind<1.5) {
       end.x+=sin(time*.6+phase)*2.45;
       end.z+=cos(time*.71+phase)*1.4;
-      amount=lights*(.72+pulse*.42+level*.23);
+      amount=lights*1.2*(1.+.35*smoke);
     }
     if(kind>1.5){
-      end.y+=sin(time*.86+phase)*1.41;
+      end.y+=sin(time*.86+phase)*.9;
       end.x+=cos(time*.55+phase)*1.72;
-      amount=lasers*(.83+pulse*.17);
+      amount=lasers*1.15;
     }
     vec3 c=mix(start,end,y);
     vec3 viewDir=normalize(cameraPosition-c);
     vec3 axis=normalize(cross(normalize(end-start),viewDir));
     vec3 world=c+axis*position.x*mix(style.x,style.y,y)+viewDir*.018;
-    rgb=tint(style.w)*style.z*amount*intensity;
+    rgb=tint(style.w)*style.z*amount;
     coord=position.xy;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }
@@ -327,7 +328,7 @@ function room(scene,u) {
       line([x,6.39,8.91],[s*1.94,.13,-.36],accent,.113,.36,1,1.87,k*2+s);
     }
     for(let k=0;k<6;k++){
-      line([s*3.49,1.29,-3.61],[-s*(1.2+k*1.19),2.48+k*.65,4.77],k===1?3:accent,.049,1.03,2,.093,s*1.73+k*.14);
+      line([s*3.49,2.3,-3.61],[-s*(1.2+k*1.19),3.4+k*.65,4.77],k===1?3:accent,.049,1.03,2,.093,s*1.73+k*.14);
     }
     box(s*.86,1.73,-4.41,.83,.07,.72,0x131324);
     for(let i=0;i<5;i++) {
@@ -445,7 +446,7 @@ export function createClub(container,venue='prism') {
       }
       camera.lookAt(target);camera.rotateY(spin);camera.rotateX(tilt);camera.updateProjectionMatrix();
     }
-    const show=state.show||{}, gain=clamp(num(state.intensity,1));
+    const show=state.show||{};
     if(!reduced)lastTime+=dt;
     u.time.value=lastTime;
     animate?.(lastTime);
@@ -454,20 +455,16 @@ export function createClub(container,venue='prism') {
     const energy=clamp(num(state.level));
     if(energy>.001 && Number.isFinite(state.beat))danceClock=liveBeat;
     else danceClock+=dt*hz;
-    const reactive=show.reactive!==false&&!reduced;
-    u.level.value=reactive?energy:0;
-    u.pulse.value=reactive&&energy>.001?Math.exp(-6*(liveBeat-Math.floor(liveBeat)))*Math.min(1,energy*10):0;
-    u.lights.value=show.lights!==false?1:0;
-    u.lasers.value=show.lasers!==false&&!reduced?1:0;
-    u.smoke.value=show.smoke&&!reduced?1:0;
-    u.led.value=show.led!==false?1:0;
-    u.intensity.value=(reduced?.65:1)*gain;
+    const on=showLevels(state,danceClock,reduced);
+    u.level.value=show.reactive!==false&&!reduced?energy:0;
+    for(const key in on)u[key].value=on[key];
+    u.intensity.value=(reduced?.65:1)*clamp(num(state.intensity,1));
     const color=/^#[\da-f]{6}$/i.test(show.hue)?show.hue:'#9159ff';
     if(lastColor!==color){
       lastColor=color;u.hue.value.set(color).convertLinearToSRGB();pink.color.set(color);
     }
-    pink.intensity=.42+u.lights.value*gain*1.56;
-    blue.intensity=.56+u.lights.value*gain*1.46;
+    pink.intensity=.2+on.lights*1.9;
+    blue.intensity=.25+on.lights*1.9;
     cast.update((state.people||[]).slice(0,3),danceClock,lastTime,dt,reduced,state.selfId,p=>
       p.role==='dj'?{x:0,y:.6,z:-5.18,angle:0,scale:1}:
         {x:clamp(num(p.x),-1,1)*3.34,y:0,z:clamp(num(p.z),-1,1)*2.37+.26,angle:Math.PI+num(p.x)*.37,scale:1});
@@ -618,7 +615,7 @@ function arena(scene,u,marquee) {
       box(a,y+.24,-7.64,.48,.57,.5);
       line([a-.17,y-.06,-7.61],[a+.17,y-.06,-7.61],4,.32,1.8);
       line([a,y-.06,-7.61],[s*(1.47+k*.88),.08,3.37-k],k%2?2:tone,.11,.41,1,2.25,k*2+s);
-      line([s*3.1,1.6,-5.72],[-s*(1+k*1.2),2.68+k*.55,5.42],marquee?2:4,.048,.93,2,.088,s*1.7+k*.11);
+      line([s*3.1,2.5,-5.72],[-s*(1+k*1.2),3.9+k*.6,5.42],marquee?2:4,.06,1.3,2,.088,s*1.7+k*.11);
     }
   }
   // Raised banquettes and low tables surround a clear dance pit.
@@ -679,7 +676,7 @@ function orbital(scene,u,kit){
     for(let j=0;j<5;j++){
       const at=-3.28+j*1.73;
       line([s*6.8,6.71,at],[-s*6.77,1.16,at+.43],4,.11,.72,1,.55,j+s*.83);
-      line([s*5.62,6.57,at],[-s*5.6,.81,at+.1],4,.036,.71,2,.093,j+s*.81);
+      line([s*5.62,6.57,at],[-s*5.6,2.6,at+.1],4,.036,.71,2,.093,j+s*.81);
     }
   }
   const globe=display(new THREE.SphereGeometry(1.28,48,27),0,5.61,.4,3);

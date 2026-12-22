@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import {createHumans} from './humans.js'
-import {art,projectionMesh,putCamera,place,shadowMap,F,W,H,E} from './projection.js'
+import {art,projectionMesh,screenMask,putCamera,place,shadowMap,F,W,H,E} from './projection.js'
 import {renderLighting} from './lighting.js'
+import {showLevels} from './show.js'
 
-const {min,max,abs,floor}=Math
+const {min,max}=Math
 const clamp=(x,l=0,h=1)=>min(h,max(l,x))
 const images=new Map()
 function backdrop(id){
@@ -46,7 +47,7 @@ export function createClub(container,venue){
    foot.rotation.x=-Math.PI/2;marks.push(foot);scene.add(foot)
   }
  }
- let stopped=false,visible=true,t=0,last=0,lastSync=0,raf,capture,plate=null,spec=null
+ let stopped=false,visible=true,t=0,last=0,lastSync=0,raf,capture,dark,plate=null,spec=null
  let w,h,state={},name,move=null,quality=1,average=0,n=0,clock=0
  const offset={x:0,y:0}
  function resize(){
@@ -74,8 +75,8 @@ export function createClub(container,venue){
   if(!im.complete)return false
   if(!im.naturalWidth)throw Error('Venue asset unavailable')
   if(spec?.id!==selected.id){
-   capture=im;spec=selected
-   if(gpu){plate?.dispose();plate=projectionMesh(spec,capture);scene.add(plate.group)}
+   capture=im;spec=selected;dark=screenMask(spec)
+   if(gpu){plate?.dispose();plate=projectionMesh(spec,capture,dark);scene.add(plate.group)}
    // An opposing lens reverses the room reference frame, not the guest's world position.
    cast.dispose()
   }
@@ -99,13 +100,12 @@ export function createClub(container,venue){
   if(!reduced)t+=dt
   const mode=state.camera||'Floor'
   if(mode!==name&&!switchView(mode))return
-  const show=state.show||{},intensity=(state.intensity??.85)*(reduced?.58:1)
-  const light=show.lights?intensity:0
+  const show=state.show||{}
   const rate=(state.bpm||124)/60,audio=state.level>.002
   const beat=(state.beat||0)+min(.5,(now-lastSync)/1000)*rate
   if(audio)clock=beat
   else clock+=dt*rate
-  const pulse=show.reactive&&!reduced&&audio?Math.exp(-5*(beat-floor(beat)))*min(1,state.level*5):0
+  const on=showLevels(state,beat,reduced),light=on.lights
   const v=putCamera(camera,w,h,name,offset,gpu)
   const people=mode==='Decks'?(state.people||[]).filter(p=>p.role==='dj'):(state.people||[]),ratio=w/h
   const locate=p=>{
@@ -117,14 +117,15 @@ export function createClub(container,venue){
    return m
   }
   cast.update(people,clock,t,dt,reduced,state.selfId,locate)
-  const exposure=clamp((show.lights?.77+.198*intensity:.35)+(show.led?0:-.126)+pulse*.049)
+  const exposure=clamp((light?.73+.25*light:.35)+(on.led?0:-.126))
   const roots=cast.roots
   if(gpu){
    rim.color.set(spec.tint)
    back.color.set(/^#[a-f\d]{6}$/i.test(show.hue)?show.hue:spec.tint)
-   fill.intensity=.66+.98*light;front.intensity=.4+light*(1.52+.19*pulse)
-   back.intensity=light*(3.75+1.4*pulse);rim.intensity=light*(3.14+1.21*pulse)
+   fill.intensity=.66+.98*light;front.intensity=.4+light*1.8
+   back.intensity=light*4.9;rim.intensity=light*4.1
    plate.material.uniforms.exposure.value=exposure
+   plate.material.uniforms.off.value=on.led?0:1
    marks.forEach((mesh,j)=>{
     const root=roots.get('g'+(j+1))
     mesh.visible=!!root?.children.length
@@ -136,6 +137,7 @@ export function createClub(container,venue){
    // Same pinhole calibration, with the lens fixed at the capture origin.
    soft.fillStyle='#03030a';soft.fillRect(0,0,w,h)
    soft.globalAlpha=exposure;soft.drawImage(capture,-v.x*v.k,-v.y*v.k,W*v.k,H*v.k);soft.globalAlpha=1
+   if(!on.led)soft.drawImage(dark,-v.x*v.k,-v.y*v.k,W*v.k,H*v.k)
    const dj=roots.get('dj')
    for(const [id,root] of roots){
     if(id==='dj')continue
@@ -156,7 +158,7 @@ export function createClub(container,venue){
     soft.globalAlpha=.25;soft.fillStyle='#040419';soft.fillRect(0,0,w,h);soft.globalAlpha=1
    }
   }
-  renderLighting(top,spec,v,show,t,pulse,intensity,reduced)
+  renderLighting(top,spec,v,show,t,on,reduced)
  }
  function draw(now){try{render(now)}catch(e){console.warn('Venue renderer unavailable',e);fail()}}
  function fail(){if(!stopped){cancelAnimationFrame(raf);container.dispatchEvent(new CustomEvent('cluberror'))}}
