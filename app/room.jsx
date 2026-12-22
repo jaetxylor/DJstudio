@@ -159,8 +159,16 @@ function StageHud({room,bus,frame,play,refresh,look,venue,camera,hidden}){
  </div>
 }
 
+// Use the LED wall for DJ prompts without changing the player or live metadata.
+function stagePrompt(frame,room){
+ const call=frame?.call
+ if(!call||room?.status==='stalled')return ''
+ if(room&&!room.host&&room.frameTime&&performance.now()-room.frameTime>=call.left*1000)return ''
+ return call.text==='Count'?(call.left>1?String(call.left-1):'DROP!'):call.text
+}
+
 function Venue({bus,room,muted3D,setMuted3D,refresh,play,children,go}){
- const frame=room&&!room.host?room.frame:meta(bus),call=room?.status==='stalled'?null:frame?.call
+ const frame=room&&!room.host?room.frame:meta(bus),prompt=stagePrompt(frame,room)
  const venue=Object.hasOwn(rooms,frame?.show?.venue)?frame.show.venue:'prism',world=!!rooms[venue].world
  // The walkable world changes its background without loading again.
  const sceneKey=world?'world':venue
@@ -202,7 +210,8 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play,children,go}){
     const m=room&&!room.host?room.frame:meta(bus)
     const beat=(m?.beat||0)+(room&&!room.host&&room.frameTime?Math.min(.5,(performance.now()-room.frameTime)/1000)*(m?.bpm||120)/60:0)
     const people=(room?.people||[dj]).map(p=>p.id==='dj'?{...p,look:m?.show?.look??0}:p.slot===room?.slot?{...p,look:room.look}:p)
-    inst.update({...props.current,...m,beat,selfId:room?.slot?'g'+room.slot:'dj',people})
+    const track=sceneKey==='world'?(stagePrompt(m,room)||m?.track):m?.track
+    inst.update({...props.current,...m,track,beat,selfId:room?.slot?'g'+room.slot:'dj',people})
    }
    draw();timer=setInterval(draw,65)
   }).catch(()=>{if(!disposed)fallback()})
@@ -211,11 +220,13 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play,children,go}){
  const hidden=screen.full&&screen.idle&&!screen.tray&&!options&&!picking
  return <div ref={rootStage} className={'venue'+(screen.full?' expanded':'')+(hidden?' hideChrome':'')} onPointerMove={screen.full?screen.wake:undefined} onPointerDown={screen.full?screen.wake:undefined} onFocus={screen.full?screen.wake:undefined}>
   <div className={'stage'+(world&&camera!=='Walk'?' still':'')} style={{backgroundImage:muted3D||world?'none':'url(/halls/'+(venue==='marquee'?'midway':venue==='zouk'?'orbit':'prism')+'.webp)'}} role="img" aria-label={rooms[venue].name+' dance floor'+(world&&camera==='Walk'?'. Walk with the arrow keys or W, A, S and D.':'')} ref={mount}/>
-  {muted3D&&!call&&<div className="fallback"><AudioLines size={54}/><b>Audio only</b>{failed&&<small>3D is unavailable on this device.</small>}</div>}
+  {muted3D&&<div className="fallback"><AudioLines size={54}/><b>Audio only</b>{failed&&<small>3D is unavailable on this device.</small>}</div>}
   <StageHud key={room?.code||"preview"} hidden={hidden||screen.tray||options||picking} venue={venue} camera={camera} room={room} bus={bus} frame={frame} play={play} refresh={refresh} look={look}/>
   <div className="stageTop"><div className="indicator"><i className={'dot '+(room?.status||'')}/>{room?(room.status==='live'?'LIVE':room.status==='buffering'?'Connecting':room.status==='waiting'?'Waiting':room.status==='paused'?'Paused':'Reconnecting'):'Preview'}</div>
   {!muted3D&&<button className="lookButton" aria-label="My avatar" title="My avatar" onClick={()=>{screen.setTray(false);setOptions(false);pick(!picking)}}><img alt="" src={lookImage(look)}/><span>Avatar</span></button>}
-  <button aria-label="View settings" onClick={()=>{pick(false);screen.setTray(false);setOptions(!options)}}><Settings2/>View</button>{screen.button}</div>
+  <button aria-label="View settings" onClick={()=>{pick(false);screen.setTray(false);setOptions(!options)}}><Settings2/>View</button>{screen.button}
+  {!muted3D&&<button className="phaseCamera" title={'Change camera · '+camera} aria-label="Change camera" onClick={()=>{pick(false);setOptions(false);setCam(cameras[(cameras.indexOf(camera)+1)%cameras.length])}}><Camera/>{camera}</button>}
+  </div>
   {picking&&<Wardrobe current={look} select={choose} close={()=>pick(false)}/>}
   {options&&<div className="options panel"><b>My view</b><label className="check"><input type="checkbox" checked={muted3D} onChange={e=>{setFailed(false);setMuted3D(e.target.checked)}}/>Audio only</label>
    {!muted3D&&<>
@@ -226,17 +237,16 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play,children,go}){
   </div>}
   {room?.host&&room.status==='paused'&&<button className="resumeMix onStage" onClick={()=>bus.unlock().catch(()=>{})}><Play/>Resume live audio</button>}
   {guest&&room.status==='waiting'&&<div className="waitForDJ" role="status">You’re in. Waiting for the DJ’s audio.</div>}
-  {call&&<div className="call">{call.text==='Count'?(call.left>1?call.left-1:'DROP!'):call.text}</div>}
+  {prompt&&<div role="status" className={world&&!muted3D&&frame?.show?.led!==false&&intensity>0?'phasePromptSR':'phasePrompt'}>{prompt}</div>}
   <div className="reactions">{room?.events.map(e=>{const Icon=acts[e.action]||Hand;return <div key={e.id}><Icon/>{e.name} · {reaction[e.action]}</div>})}</div>
   {screen.full&&screen.tray&&<StageTray room={room} bus={bus} refresh={refresh} play={play} close={()=>screen.setTray(false)}/>}
   {!screen.full&&screen.tray&&<div className="phaseDrawer">
    <button className="plain icon phaseClose" aria-label="Close room controls" onClick={()=>screen.setTray(false)}><X/></button>
    {children}
   </div>}
-  <div className="stageBottom"><div><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small>{world&&camera==='Walk'&&!muted3D&&<small className="walkHint">Drag to look. Tap or WASD to walk.</small>}</div>
-  {!screen.full&&!room&&<button className="primary phaseCreate" onClick={go}><Radio/>Create private room</button>}
+  <div className="stageBottom"><div className="phaseCaption"><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small>{world&&camera==='Walk'&&!muted3D&&<small className="walkHint">Drag to look. Tap or WASD to walk.</small>}</div>
+  {!screen.full&&!room&&<button className="primary phaseCreate" aria-label="Create private room" onClick={go}><Radio/>Create<span>private room</span></button>}
   <button onClick={()=>{pick(false);setOptions(false);screen.setTray(!screen.tray)}} aria-expanded={screen.tray} aria-label="Venue controls"><SlidersHorizontal/>{guest?'Dance':'Show'}</button>
-  {!muted3D&&<button aria-label="Change camera" onClick={()=>{pick(false);setOptions(false);setCam(cameras[(cameras.indexOf(camera)+1)%cameras.length])}}><Camera/>{camera}</button>}
   </div>
  </div>
 }
