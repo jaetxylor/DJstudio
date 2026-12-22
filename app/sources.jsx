@@ -1,9 +1,10 @@
-import {useState,useRef,useEffect,useMemo} from 'react'
+import {useCallback,useState,useRef,useEffect,useMemo} from 'react'
 import {ExternalLink, Search, Plus, Link2, X, AudioLines, Lock, LoaderCircle, PencilLine, FileMusic} from 'lucide-react'
 import {sources,parseLink,getSources,getFile,putSource,removeSource,sourceKey} from './sources.js'
 import {analyze} from './audio'
 import {fmt,side} from './desk'
 import {Playlist} from './playlist.jsx'
+import {cuePrivate} from './playlistPlayer.js'
 import {spotifyPlaylist,localRecord,restoreSource,matchSlots} from './playlists.js'
 import {privateTags} from './selectorTags.js'
 import './playlist.css'
@@ -23,10 +24,10 @@ async function decode(bus,file){
  return buffer
 }
 
-export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,amended,active=true,tagWriter}){
+export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,amended,active=true,tagWriterRef,local}){
  const [values,set]=useState([]),[entry,edit]=useState(''),[title,name]=useState(''),[busy,setBusy]=useState(null),[error,fail]=useState('')
  const [form,compose]=useState(false),[expanded,expand]=useState(''),[temporary,only]=useState(false)
- const input=useRef(),chosen=useRef(),temp=useRef(new Map()),link=parseLink(entry)
+ const input=useRef(),chosen=useRef(),[temp,setTemp]=useState(()=>new Map()),link=parseLink(entry)
  const isUrl=/^(?:https?:|spotify:)/i.test(entry.trim())||!!link
  const lists=values.filter(x=>x.playlist),links=values.filter(x=>!x.playlist)
  useEffect(()=>{
@@ -40,33 +41,37 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
  },[])
  const records=useMemo(()=>values.flatMap(item=>item.files.map(row=>{
   const key=sourceKey(item,row)
-  return localRecord(row,async()=>decode(bus,temp.current.get(key)||await getFile(key)))
- })),[values,bus])
+  return localRecord(row,async()=>decode(bus,temp.get(key)||await getFile(key)))
+ })),[values,bus,temp])
  useEffect(()=>{onFiles?.(records)},[records,onFiles])
- useEffect(()=>{
-  if(!tagWriter)return
-  tagWriter.current=async(id,patch)=>{
-   if(busy||bus.live)return false
-   const item=values.find(x=>x.files.some(row=>row.id===id))
-   if(!item)return false
-   const files=item.files.map(row=>row.id===id?{...row,meta:{...row.meta,...patch}}:row)
-   return await save({...item,files})&&!temporary
-  }
-  return()=>{tagWriter.current=null}
- },[tagWriter,values,busy,temporary,bus])
- if(!active)return null
- const lookup=new Map(records.map(t=>[t.id,amended?amended(t):t]))
- async function save(item,addition=null,remove=[]){
+ const save=useCallback(async(item,addition=null,remove=[])=>{
   if(temporary){
-   if(addition)temp.current.set(addition.id,addition.file)
-   for(const key of remove)temp.current.delete(key)
+   if(addition||remove.length)setTemp(current=>{
+    const next=new Map(current)
+    if(addition)next.set(addition.id,addition.file)
+    for(const key of remove)next.delete(key)
+    return next
+   })
   }else{
    try{await putSource(item,addition,remove)}
    catch{fail('Could not save this change. Check this browser’s storage space and try again.');return false}
   }
   set(v=>v.some(x=>x.url===item.url)?v.map(x=>x.url===item.url?item:x):[item,...v])
   return true
- }
+ },[temporary])
+ useEffect(()=>{
+  if(!tagWriterRef)return
+  tagWriterRef.current=async(id,patch)=>{
+   if(busy||bus.live)return false
+   const item=values.find(x=>x.files.some(row=>row.id===id))
+   if(!item)return false
+   const files=item.files.map(row=>row.id===id?{...row,meta:{...row.meta,...patch}}:row)
+   return await save({...item,files})&&!temporary
+  }
+  return()=>{tagWriterRef.current=null}
+ },[tagWriterRef,values,busy,temporary,bus,save])
+ const lookup=useMemo(()=>new Map([...records,...local].map(t=>[t.id,amended(t)])),[records,local,amended])
+ if(!active)return null
  function reset(next){
   edit('');name('');compose(next);fail('')
  }
@@ -87,17 +92,25 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
   const item={...link,playlist,title:title.trim()||link.slug,files:[],songs:[],when:Date.now()}
   if(await save(item)){
    reset(false)
-   if(playlist){expand(link.url);notify('Playlist linked in this browser')}
+   if(playlist){expand(link.url);notify('Playlist link saved · Add audio to play in Phase')}
   }
  }
- function pick(item,slot){
+ function pick(item,slot,deck){
   if(busy||bus.live)return
-  chosen.current={item,slot}
+  chosen.current={item,slot,deck}
   input.current.multiple=!!item.playlist&&slot===undefined
   input.current.click()
  }
  async function pairFile(item,file,slot){
-  if(item.playlist&&item.files.some(f=>f.fileName===file.name&&f.size===file.size&&f.modified===file.lastModified))throw Error('This file is already paired.')
+  const existing=item.playlist&&item.files.find(f=>f.fileName===file.name&&f.size===file.size&&f.modified===file.lastModified)
+  if(existing){
+   if(!Number.isInteger(slot)||Number.isInteger(existing.slot))throw Error('This file is already paired.')
+   // Reuse a previously unmatched file when the user identifies it by hand.
+   const record={...existing,slot}
+   const buf=await lookup.get(record.id).fetchAudio()
+   const next={...item,files:item.files.map(row=>row===existing?record:row)}
+   return await save(next)?{next,buf,record}:null
+  }
   const buf=await decode(bus,file)
   const result={...analyze(buf),...await privateTags(file,buf)}
   const record={id:'file-'+(crypto.randomUUID?.()||crypto.getRandomValues(new Uint32Array(4)).join('-')),slot,revision:Date.now(),fileName:file.name,size:file.size,modified:file.lastModified,meta:result}
@@ -105,12 +118,13 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
   const remove=item.playlist?[]:item.files.map(f=>sourceKey(item,f))
   if(bus.live)throw Error('End your live set to pair more files.')
   if(!await save(next,{file,id:record.id},remove))return null
-  return next
+  return {next,buf,record}
  }
  async function attach(e){
   const files=Array.from(e.target.files||[]);e.target.value=''
   if(!chosen.current||!files.length||busy||bus.live)return
-  let {item,slot}=chosen.current
+  let {item,slot,deck}=chosen.current
+  chosen.current=null
   let added=0,skipped=0,msg=''
   fail('')
   try{
@@ -118,26 +132,39 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
     if(bus.live){fail('Pairing stopped when the live set started.');break}
     setBusy({owner:item.url,progress:'Analyzing file '+(i+1)+' of '+files.length})
     try{
-     const next=await pairFile(item,files[i],slot)
-     if(!next)break
-     item=next;added++
+     const saved=await pairFile(item,files[i],slot)
+     if(!saved)break
+     item=saved.next;added++
+     if(deck){
+      await load(lookup.get(saved.record.id)||localRecord(saved.record),deck,saved.buf,item.url)
+      return
+     }
     }catch(e){
      skipped++;msg=e instanceof DOMException?'Choose a playable MP3, AAC or WAV file.':e.message
     }
    }
    if(skipped)fail(skipped+' skipped. '+msg)
-   if(added)notify(added===1?'Audio paired · '+item.files.at(-1).meta.bpm+' BPM':added+' audio files added')
+   if(added)notify(added===1?'Audio paired':added+' audio files added')
   }finally{setBusy(null)}
  }
- async function load(record,d){
-  if(bus.live)return fail('End the live set to mix private files.')
-  setBusy({owner:record.id,progress:'Loading audio'});fail('')
+ async function cue(targets,owner){
+  setBusy({owner,progress:'Loading audio'});fail('')
   try{
-   const buffer=await record.fetchAudio()
-   d.load({...record,local:buffer})
-   cancelLesson();refresh();notify(record.name+' loaded on '+side(d.i))
-  }catch(e){fail(e.message||'Unable to open the file. Pair it again.')}
-  finally{setBusy(null)}
+   await cuePrivate(bus,targets)
+   cancelLesson();refresh()
+   const [{record,deck}]=targets
+   notify(targets.length===2?'Both decks ready · Play A, then sync B':record.name+' loaded on '+side(deck.i))
+   document.querySelector('.toolbar')?.scrollIntoView({block:'start'})
+  }catch(e){
+   const message=e.message||'Unable to open this file. Pair it again.'
+   fail(message);notify(message)
+  }finally{setBusy(null)}
+ }
+ function load(record,deck,buffer,owner){
+  return cue([{record,deck,buffer}],owner)
+ }
+ function loadPair(records,owner){
+  return cue(records.slice(0,2).map((record,i)=>({record,deck:bus.decks[i]})),owner)
  }
  async function drop(item){
   const count=item.files.length
@@ -145,7 +172,11 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
   if(!temporary){
    try{await removeSource(item)}catch{return fail('Could not remove this link. Try again.')}
   }
-  item.files.forEach(row=>temp.current.delete(sourceKey(item,row)))
+  if(temporary)setTemp(current=>{
+   const next=new Map(current)
+   item.files.forEach(row=>next.delete(sourceKey(item,row)))
+   return next
+  })
   set(v=>v.filter(a=>a.url!==item.url));fail('')
  }
  async function removeFile(item,file){
@@ -155,7 +186,7 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
  return <div className="sources panel">
   <div className="sourceHead"><h2>Music sources</h2><small><Lock/>Private practice</small></div>
   <div className="playlistLead">
-   <div className="spotifyLead"><Mark id="spotify"/><div><b>Spotify playlists</b><small>{form?'In Spotify, open a playlist and choose Share, then Copy link.':'Keep playlist links here and pair your own audio for the decks.'}</small></div></div>
+   <div className="spotifyLead"><Mark id="spotify"/><div><b>Spotify playlists</b><small>{form?'In Spotify, open a playlist and choose Share, then Copy link.':'A link opens Spotify. The Phase decks play audio files from your device.'}</small></div></div>
    <button className={form?'plain':'connectPlaylist'} aria-expanded={form} onClick={()=>reset(!form)}>{form?<><X/>Cancel</>:<><Link2/>Link Spotify playlist</>}</button>
   </div>
   <form className="sourceForm" onSubmit={add}>
@@ -166,7 +197,7 @@ export function Sources({bus,notify,refresh,cancelLesson,onFiles,onRecommend,ame
   {!form&&!isUrl&&<div className="services">{Object.entries(sources).map(([id,item])=><a key={id} rel="noreferrer" target="_blank" href={entry.trim()?item.find(entry.trim()):item.home}><Mark id={id}/>{entry.trim()?'Search ':''}{item.name}<ExternalLink/></a>)}</div>}
   {error&&<div className="sourceError" role="alert">{error}</div>}
   <input hidden ref={input} type="file" accept="audio/*" onChange={attach} aria-label="Pair local audio file"/>
-  {lists.map(item=><Playlist key={item.url} item={item} mark={<Mark id="spotify"/>} open={expanded===item.url} toggle={()=>expand(expanded===item.url?'':item.url)} bus={bus} busy={busy} onPick={pick} onLoad={load} onDrop={drop} onRemove={removeFile} onSave={save} onRecommend={onRecommend} records={lookup}/>)}
+  {lists.map(item=><Playlist key={item.url} item={item} mark={<Mark id="spotify"/>} open={expanded===item.url} toggle={()=>expand(expanded===item.url?'':item.url)} bus={bus} busy={busy} onPick={pick} onLoad={load} onLoadPair={loadPair} onDrop={drop} onRemove={removeFile} onSave={save} onRecommend={onRecommend} records={lookup}/>)}
   {links.map(item=>{
    const record=lookup.get(item.files[0]?.id)
    return <div key={item.url} className="sourceRow">

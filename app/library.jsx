@@ -63,12 +63,13 @@ export function Library({bus,notify,refresh,cancelLesson}){
  const [services,viewSources]=useState(false),[paired,setPaired]=useState([])
  const [local,setLocal]=useState([]),[busy,setBusy]=useState(''),[q,search]=useState(''),[filter,toggle]=useState(false)
  const [recommend,setRec]=useState(false),[params,set]=useState(resetFilters),input=useRef(null),nextId=useRef(1)
- const [subset,limitTo]=useState(null),tagWriter=useRef(null),[limit,more]=useState(40)
- const [lead,leadBy]=useState('auto'),[mode,setMode]=useState('smooth'),[votes,remember]=useState([])
+ const [subset,limitTo]=useState(null),tagWriterRef=useRef(null),[limit,more]=useState(40)
+ const [lead,leadBy]=useState('auto'),[mode,setMode]=useState('smooth'),[votes,remember]=useState(()=>{
+  try{return restoreVotes(localStorage.getItem(voteKey))}catch{return []}
+ })
  const [editor,edit]=useState(null),[tags,revise]=useState({}),[loading,setLoading]=useState(null)
  const amended=useCallback(t=>tags[identity(t)]?{...t,...tags[identity(t)]}:t,[tags])
  const scorer=useMemo(()=>train(votes),[votes])
- useEffect(()=>{try{remember(restoreVotes(localStorage.getItem(voteKey)))}catch{}},[])
  const tracks=useMemo(()=>[...catalog,...local.map(amended),...paired.map(amended)],[local,paired,amended])
  const [a,b]=bus.decks
  const louder=a.playing===b.playing?bus.cross>.5:b.playing
@@ -114,7 +115,7 @@ export function Library({bus,notify,refresh,cancelLesson}){
      const buffer=await fetchAudio()
      if(buffer.duration<3||buffer.duration>900||bus.live)continue
      const meta=await privateTags(file,buffer)
-     staged.push({private:true,id:'import-'+nextId.current++,name:file.name.replace(/\.[^.]+$/,''),artist:'Private practice',genre:'Local',
+     staged.push({private:true,id:'import-'+nextId.current++,fileName:file.name,name:file.name.replace(/\.[^.]+$/,''),artist:'Private practice',genre:'Local',
       ...meta,...analyze(buffer),fetchAudio})
     }catch{continue}
    }
@@ -129,12 +130,11 @@ export function Library({bus,notify,refresh,cancelLesson}){
  async function updateTags(patch){
   let stored=false
   if(paired.some(t=>same(t,editor))){
-   try{stored=await tagWriter.current?.(editor.id,patch)}catch{}
+   try{stored=await tagWriterRef.current?.(editor.id,patch)}catch{}
   }
   revise(v=>({...v,[identity(editor)]:patch}))
   for(const d of bus.decks)if(same(d.track,editor)){
-   if(d.track.bpm!==patch.bpm)d.synced=d.other.synced=false
-   d.track={...d.track,...patch}
+   d.updateTags(patch)
   }
   edit(null);set(resetFilters);refresh();notify(stored?'Track tags saved on this device':'Track tags updated for this session')
  }
@@ -167,7 +167,7 @@ export function Library({bus,notify,refresh,cancelLesson}){
     <input type="file" ref={input} accept="audio/*" hidden multiple onChange={upload}/>
    </div>
   </div>
-  <div hidden={!services}><Sources bus={bus} notify={notify} refresh={refresh} cancelLesson={cancelLesson} active={services} onFiles={setPaired} onRecommend={onRecommend} amended={amended} tagWriter={tagWriter}/></div>
+  <div hidden={!services}><Sources bus={bus} notify={notify} refresh={refresh} cancelLesson={cancelLesson} active={services} local={local} onFiles={setPaired} onRecommend={onRecommend} amended={amended} tagWriterRef={tagWriterRef}/></div>
   {!services&&<>
   {recommend&&<div className="pickHeader">
    <div className="pickMain">
