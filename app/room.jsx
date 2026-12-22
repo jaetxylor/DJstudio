@@ -3,7 +3,9 @@ import {Volume2,Users,LogOut,Copy,Lock,LockOpen,AudioLines,Radio,Hand,HandMetal,
 import {dj,meta,reaction} from './live'
 import {inviteLink,parseInvite} from './invite.js'
 import {rooms,acts,ShowControls,FloorControls,useStageScreen,StageTray} from './venue-ui'
-import {SlidersHorizontal,Share2,X} from 'lucide-react'
+import {SlidersHorizontal,Share2,X,Pause,Smile} from 'lucide-react'
+import {catalog} from './audio'
+import './room-hud.css'
 const names=['Kai','Noa','Zane','Mia','Ash','Rae']
 const lookImage=n=>'/models/look-'+(Number.isInteger(n)&&n>=0&&n<6?n:0)+'.webp'
 function Wardrobe({current,select,close}){
@@ -37,7 +39,127 @@ export function Join({code,join,loading,error}){
   <button type="submit" className="primary wide" disabled={loading}><Headphones/>{loading?'Connecting…':'Join & listen'}</button>
  </form>
 }
-function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
+const poses={
+ dance:'M12 10L14 20 7 29M14 20L22 23M3 13L8 16 12 11 19 8 21 3',
+ cheer:'M12 10V20L5 28M12 20L19 28M2 5L6 12H18L22 5',
+ wave:'M12 10V20L7 29M12 20L17 29M4 20L6 12H17L21 4',
+ jump:'M12 10V19L5 23 2 19M12 19L19 23 22 19M2 8L12 13 22 8',
+ hands:'M12 10V20L6 29M12 20L18 29M5 2L6 9 12 13 18 9 19 2'
+}
+function RoomWheel({room,bus,refresh}){
+ const guest=room&&!room.host
+ const muted=guest&&room.people.some(p=>p.slot===room.slot&&p.muted)
+ const [open,setOpen]=useState(true)
+ function send(action){
+  if(muted)return
+  if(guest)room.react(action)
+  else{
+   bus.call={text:reaction[action]+'!',end:Date.now()+3500}
+   refresh()
+  }
+ }
+ return <div className={'phaseWheel'+(open?'':' collapsed')} role="group" aria-label={guest?'Guest emotes':'DJ crowd calls'}>
+  <button className="plain wheelHub" title={guest?'Guest reactions':'Send a DJ crowd call'} aria-expanded={open} onClick={()=>setOpen(!open)}>
+   <Smile/>{muted?'Muted':'Emotes'}
+  </button>
+  {open&&Object.keys(poses).map((key,i)=>{
+   const angle=i*2*Math.PI/5
+   return <button key={key} className="plain wheelAction" disabled={muted} onClick={()=>send(key)}
+    style={{left:50+35*Math.sin(angle)+'%',top:50-35*Math.cos(angle)+'%'}}>
+    <svg viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+     <circle cx="12" cy="5" r="3" fill="currentColor"/><path d={poses[key]}/>
+    </svg>{reaction[key]}
+   </button>
+  })}
+ </div>
+}
+
+const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
+function StagePlayer({guest,bus,frame,play,refresh}){
+ const [selected,select]=useState(null)
+ const deck=guest?null:bus.decks[selected??(bus.decks[1].playing&&(!bus.decks[0].playing||bus.cross>.5)?1:0)]
+ const level=frame?.level||0
+ return <section className="prCard prPlayer" aria-label="Room player">
+  <div className="prCover" aria-hidden="true"/>
+  <div className="prInfo">
+   <div><small>{deck?deck.playing?'Now playing':'On deck':'Live mix'}</small><span>{Math.round(deck?.bpm||frame?.bpm||0)} BPM</span></div>
+   <div><b>{deck?.track.name||frame?.track||'Waiting for DJ'}</b>
+    <span className="prWave" aria-hidden="true">{Array.from({length:23},(_,i)=><i key={i} style={{height:3+Math.abs(Math.sin(i*4.4))*Math.min(24,level*42)}}/>)}</span>
+   </div>
+   <span>{deck?.track.artist||'Room audio'}</span>
+   {deck&&<div><input type="range" min="0" max={deck.dur} step=".1" aria-label="Seek selected deck" value={deck.time}
+    style={{'--amount':100*deck.time/deck.dur+'%'}} onChange={e=>{deck.seek(+e.target.value);refresh()}}/>
+    <span>{clock(deck.time)} / {clock(deck.dur)}</span></div>}
+  </div>
+  {deck&&<div className="prTransport">
+   <button className="plain" aria-pressed={deck.i===0} onClick={()=>select(0)}>A</button>
+   <button className="plain" aria-label="Back 10 seconds" onClick={()=>deck.seek(Math.max(0,deck.time-10))}><ChevronLeft/></button>
+   <button className="plain prPlay" aria-label={deck.playing?'Pause':'Play'} onClick={()=>play(deck)}>{deck.playing?<Pause/>:<Play/>}</button>
+   <button className="plain" aria-label="Forward 10 seconds" onClick={()=>deck.seek(Math.min(deck.dur-.01,deck.time+10))}><ChevronRight/></button>
+   <button className="plain" aria-pressed={deck.i===1} onClick={()=>select(1)}>B</button>
+  </div>}
+ </section>
+}
+
+// A local shortlist. Loading is explicit so a live deck is never interrupted.
+function StageQueue({bus,refresh}){
+ const [queue,setQueue]=useState(()=>catalog.filter(t=>bus.decks.every(d=>d.track.id!==t.id)))
+ const [adding,add]=useState(false),[chosen,choose]=useState(null)
+ const tracks=adding?catalog.filter(t=>!queue.includes(t)):queue
+ return <section className="prCard prQueue">
+  <strong>{adding?'Studio tracks':'Queue ('+queue.length+')'}<button className="plain" onClick={()=>{add(!adding);choose(null)}}>{adding?'Done':'Add +'}</button></strong>
+  {!tracks.length&&<small>{adding?'All tracks added':'Add a studio track'}</small>}
+  {tracks.map(track=><div key={track.id}>
+   <button className="plain prRow" aria-expanded={chosen===track} onClick={()=>{
+    if(adding){setQueue([...queue,track]);add(false)}
+    else choose(chosen===track?null:track)
+   }}><span>{track.name}</span><small>{track.bpm} BPM</small>{adding?'+':'⋮'}</button>
+   {chosen===track&&<div className="prLoad">
+    {bus.decks.map(d=><button className="plain" key={d.i} disabled={d.playing||!!d.pending}
+     onClick={()=>{if(d.playing||d.pending)return;d.load(track);setQueue(queue.filter(x=>x!==track));choose(null);refresh()}}>Load {d.i?'B':'A'}</button>)}
+    <button className="plain" aria-label="Remove from queue" onClick={()=>{setQueue(queue.filter(x=>x!==track));choose(null)}}><X/></button>
+   </div>}
+  </div>)}
+ </section>
+}
+
+function StageHud({room,bus,frame,play,refresh,look,venue,camera,hidden}){
+ const guest=room&&!room.host,people=room?.people||[dj]
+ return <div className="prHud" hidden={hidden}>
+  <section className="prCard prRoom">
+   <strong>Phase <small>{room?.status||'Preview'}</small></strong>
+   <div>{rooms[venue].name}<span><Users/> {people.length}/3</span></div>
+   <div><span>● {room?guest?'Guest':'Host':'Local session'}</span>{camera}</div>
+  </section>
+  <StagePlayer guest={guest} bus={bus} frame={frame} play={play} refresh={refresh}/>
+  {!guest&&<StageQueue bus={bus} refresh={refresh}/>}
+  <aside className="phaseRoster">
+   <strong><Users/> Room members ({people.length})</strong>
+   {people.map(p=>{
+    const self=p.id==='dj'?!guest:p.slot===room?.slot
+    return <div key={p.id}>
+     <img src={lookImage(self?look:p.id==='dj'?frame?.show?.look:p.look??p.slot)} alt=""/>
+     <span>{p.name}{self?' (you)':''}</span>
+     {p.muted?<VolumeX aria-label="Muted"/>:p.id==='dj'?<Radio aria-label="DJ"/>:null}
+    </div>
+   })}
+  </aside>
+  <svg className="prMap" viewBox="0 0 140 140" role="img" aria-label="Room positions">
+   <path d="M26 30H114V48H127V95H114V112H26V95H13V48H26Z" fill="#281538" stroke="#c9a9ec"/>
+   <path fill="#784799" d="M39 31H101V45H39Z"/>
+   <text x="70" y="41">DJ</text><text x="70" y="19">N</text>
+   {people.map(p=><circle key={p.id} cx={70+(p.x||0)*40} cy={p.id==='dj'?50:79+(p.z||0)*28} r="4" fill={p.color||'#66efff'}/>)}
+  </svg>
+  <RoomWheel room={room} bus={bus} refresh={refresh}/>
+  <div className="prCard prLevel" role="meter" aria-label="Room mix level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((frame?.level||0)*100)}>
+   <small>Room audio · {rooms[venue].name}</small>
+   {[0,1].map(side=><span key={side}>{Array.from({length:11},(_,i)=><i key={i} style={{height:6+i*1.7,opacity:i<(frame?.level||0)*15?1:.18}}/>)}</span>)}
+   <Music2/>
+  </div>
+ </div>
+}
+
+function Venue({bus,room,muted3D,setMuted3D,refresh,play,children,go}){
  const frame=room&&!room.host?room.frame:meta(bus),call=room?.status==='stalled'?null:frame?.call
  const venue=Object.hasOwn(rooms,frame?.show?.venue)?frame.show.venue:'prism',world=!!rooms[venue].world
  // The walkable world changes its background without loading again.
@@ -90,6 +212,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
  return <div ref={rootStage} className={'venue'+(screen.full?' expanded':'')+(hidden?' hideChrome':'')} onPointerMove={screen.full?screen.wake:undefined} onPointerDown={screen.full?screen.wake:undefined} onFocus={screen.full?screen.wake:undefined}>
   <div className={'stage'+(world&&camera!=='Walk'?' still':'')} style={{backgroundImage:muted3D||world?'none':'url(/halls/'+(venue==='marquee'?'midway':venue==='zouk'?'orbit':'prism')+'.webp)'}} role="img" aria-label={rooms[venue].name+' dance floor'+(world&&camera==='Walk'?'. Walk with the arrow keys or W, A, S and D.':'')} ref={mount}/>
   {muted3D&&!call&&<div className="fallback"><AudioLines size={54}/><b>Audio only</b>{failed&&<small>3D is unavailable on this device.</small>}</div>}
+  <StageHud key={room?.code||"preview"} hidden={hidden||screen.tray||options||picking} venue={venue} camera={camera} room={room} bus={bus} frame={frame} play={play} refresh={refresh} look={look}/>
   <div className="stageTop"><div className="indicator"><i className={'dot '+(room?.status||'')}/>{room?(room.status==='live'?'LIVE':room.status==='buffering'?'Connecting':room.status==='waiting'?'Waiting':room.status==='paused'?'Paused':'Reconnecting'):'Preview'}</div>
   {!muted3D&&<button className="lookButton" aria-label="My avatar" title="My avatar" onClick={()=>{screen.setTray(false);setOptions(false);pick(!picking)}}><img alt="" src={lookImage(look)}/><span>Avatar</span></button>}
   <button aria-label="View settings" onClick={()=>{pick(false);screen.setTray(false);setOptions(!options)}}><Settings2/>View</button>{screen.button}</div>
@@ -106,8 +229,13 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
   {call&&<div className="call">{call.text==='Count'?(call.left>1?call.left-1:'DROP!'):call.text}</div>}
   <div className="reactions">{room?.events.map(e=>{const Icon=acts[e.action]||Hand;return <div key={e.id}><Icon/>{e.name} · {reaction[e.action]}</div>})}</div>
   {screen.full&&screen.tray&&<StageTray room={room} bus={bus} refresh={refresh} play={play} close={()=>screen.setTray(false)}/>}
+  {!screen.full&&screen.tray&&<div className="phaseDrawer">
+   <button className="plain icon phaseClose" aria-label="Close room controls" onClick={()=>screen.setTray(false)}><X/></button>
+   {children}
+  </div>}
   <div className="stageBottom"><div><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small>{world&&camera==='Walk'&&!muted3D&&<small className="walkHint">Drag to look. Tap or WASD to walk.</small>}</div>
-  {screen.full&&<button onClick={()=>{pick(false);setOptions(false);screen.setTray(!screen.tray)}} aria-label="Venue controls"><SlidersHorizontal/>{room&&!room.host?'Dance':'Show'}</button>}
+  {!screen.full&&!room&&<button className="primary phaseCreate" onClick={go}><Radio/>Create private room</button>}
+  <button onClick={()=>{pick(false);setOptions(false);screen.setTray(!screen.tray)}} aria-expanded={screen.tray} aria-label="Venue controls"><SlidersHorizontal/>{guest?'Dance':'Show'}</button>
   {!muted3D&&<button aria-label="Change camera" onClick={()=>{pick(false);setOptions(false);setCam(cameras[(cameras.indexOf(camera)+1)%cameras.length])}}><Camera/>{camera}</button>}
   </div>
  </div>
@@ -147,13 +275,9 @@ export function RoomPanel({bus,room,refresh,notify,go,quiet,setQuiet,play}){
   catch{if(link)notify('Select the link below your room code to copy it.');else window.prompt('Copy this room code',text)}
  }
 
- return <section className={'room '+(guest?'guest':'hosting')}>
+ return <section className={'room phaseLive '+(guest?'guest':'hosting')}>
   <div className="venueColumn">
-   <Venue bus={bus} room={room} muted3D={quiet} setMuted3D={setQuiet} refresh={refresh} play={play}/>
-   {guest&&<div className="listener"><SoundMeter room={room}/><Volume2/><input type="range" aria-label="Listening volume" min="0" max="1" step=".01" value={room.volume} onChange={e=>room.adjust(+e.target.value)}/>
-   {bus.c.state!=='running'&&<button onClick={()=>bus.unlock().catch(()=>notify('Open the link in Safari or Chrome and tap Resume audio.'))}>Resume audio</button>}
-   <button onClick={room.leave}><LogOut/>Leave</button></div>}
-  </div>
+   <Venue bus={bus} room={room} muted3D={quiet} setMuted3D={setQuiet} refresh={refresh} play={play} go={go}>
   <div className="panel control">
   <div className="roomTitle"><h2>{guest?'Dance floor':'Show controls'}</h2><span><Users/>{room?.people.length||1} / 3</span></div>
   {guest?<FloorControls room={room}/>:<ShowControls bus={bus} refresh={refresh}/>}
@@ -173,6 +297,11 @@ export function RoomPanel({bus,room,refresh,notify,go,quiet,setQuiet,play}){
    {room.people.slice(guest?0:1).map(p=><div className="member" key={p.id}><img className="fanPic" src={lookImage(p.id==='dj'?room.frame?.show?.look??0:p.look??p.slot)} alt="" style={{borderColor:p.color}}/>{p.name}{me===p?' (you)':''}{p.muted?' · muted':''}{!guest&&<><button aria-label={(p.muted?'Unmute ':'Mute ')+p.name} title="Mute reactions" onClick={()=>manage('mute',p.slot,!p.muted)}>{p.muted?<Volume2/>:<VolumeX/>}</button><button aria-label={'Remove '+p.name} title="Remove guest" onClick={()=>manage('kick',p.slot)}><UserMinus/></button></>}</div>)}
    {!guest&&!room.locked&&room.people.length===1&&<small>Invite up to two friends. Keep this tab open while you DJ.</small>}
   </div>:<button className="primary wide" onClick={go}><Radio/>Create private room</button>}
+  </div>
+   </Venue>
+   {guest&&<div className="listener"><SoundMeter room={room}/><Volume2/><input type="range" aria-label="Listening volume" min="0" max="1" step=".01" value={room.volume} onChange={e=>room.adjust(+e.target.value)}/>
+   {bus.c.state!=='running'&&<button onClick={()=>bus.unlock().catch(()=>notify('Open the link in Safari or Chrome and tap Resume audio.'))}>Resume audio</button>}
+   <button onClick={room.leave}><LogOut/>Leave</button></div>}
   </div>
  </section>
 }

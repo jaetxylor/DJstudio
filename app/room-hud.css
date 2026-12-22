@@ -1,0 +1,163 @@
+/* Live room only. The desk and its breakpoints remain independent. */
+.room.phaseLive{grid-template-columns:minmax(0,1fr)}
+.phaseLive .venueColumn{min-width:0}
+.phaseLive .venue:not(.expanded){min-height:clamp(625px,54vw,800px)}
+.phaseLive .venue{
+ --glass:linear-gradient(130deg,#191529ed,#100d1dcc);
+ --rim:1px solid #d9beff45;
+ --halo:inset 0 1px #fff1,0 10px 32px #05021166;
+ container-type:inline-size;
+}
+.phaseLive :is(.prCard,.phaseRoster,.phaseWheel,.phaseDrawer,.stageBottom>div){
+ position:absolute;background:var(--glass);border:var(--rim);box-shadow:var(--halo);
+ border-radius:16px;backdrop-filter:blur(16px);color:#fff;
+}
+.phaseLive .stageBottom>div{
+ position:static;flex:0 1 auto;padding:10px 16px;max-width:38%;
+}
+.phaseLive .stageBottom small,.phaseSong b,.phaseRoster div span{
+ display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+}
+.phaseLive .stageBottom b{font-size:1.15rem}
+.phaseLive .stageBottom small{font-size:.78rem}
+.phaseLive .stageTop .indicator{background:#100c20cf;border-color:#deaaff55;color:#e4cbff}
+.phaseLive .stageBottom button{min-height:42px}
+.phaseLive .phaseRoster{top:161px;left:18px;width:24%;max-height:163px;overflow:auto;padding:13px 14px}
+.phaseRoster strong,.phaseRoster>div{display:flex;align-items:center;gap:9px;font-size:.81rem}
+.phaseRoster strong{padding-bottom:10px;border-bottom:1px solid #ffffff20}
+.phaseRoster strong small,.phaseRoster div svg{margin-left:auto}
+.phaseRoster>div{margin-top:10px}
+.phaseRoster svg{color:#d7a5ff;width:16px}
+.phaseRoster img{width:30px;height:30px;object-fit:cover;border-radius:50%;border:1px solid #be85ef}
+.phaseLive .phaseWheel{
+ right:24px;bottom:92px;width:202px;aspect-ratio:1;border-radius:50%;
+ border-color:#d59bffbc;box-shadow:0 0 28px #942ff136,inset 0 0 22px #8745c942;
+ background:repeating-conic-gradient(from -36deg,#dda9ff80 0deg .65deg,transparent .65deg 72deg),var(--glass);
+}
+.phaseLive .phaseWheel button.plain{
+ position:absolute;display:flex;flex-direction:column;gap:3px;
+ transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;
+ color:#faf3ff;font-size:11px;line-height:1.15;
+}
+.phaseLive .phaseWheel button.wheelHub{
+ top:50%;left:50%;width:73px;height:73px;
+ background:radial-gradient(circle at top,#462364,#120c20 85%);border:1px solid #d79bff94;
+}
+.phaseWheel svg{width:22px;height:22px;filter:drop-shadow(0 0 5px #c171ff)}
+.phaseLive .phaseWheel button:enabled:is(:hover,:focus-visible){background:#8345aeae;color:white}
+.phaseLive .phaseWheel button:enabled:active{background:#60318a}
+.phaseLive .phaseWheel.collapsed{width:74px}
+.phaseLive .phaseDrawer{
+ right:15px;top:63px;bottom:96px;z-index:5;width:min(410px,calc(100% - 30px));
+ overflow:auto;overscroll-behavior:contain;background:#131122f5;
+}
+.phaseDrawer .panel.control{background:none;border:0;padding:18px}
+.phaseDrawer .roomTitle{padding-right:37px}
+.phaseLive .phaseDrawer .phaseClose{position:absolute;right:9px;top:11px}
+.phaseLive .reactions{bottom:110px}
+.phaseLive .venue.expanded .phaseWheel{bottom:120px}
+.prHud{font-size:13px}
+.prHud :is(.prCard,.phaseRoster){padding:14px;scrollbar-width:thin;scrollbar-color:#726387 transparent}
+.prHud .prCard{background:linear-gradient(135deg,#15121ff5,#170f20e3)}
+.prHud small,.prHud .prInfo span{font-size:12px;color:#bcb5ca}
+.prHud :is(.prRoom,.prQueue){width:26%;top:16px}
+.prRoom{left:18px}
+.prRoom>*,.prQueue strong,.prInfo>div,.prLoad{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+.prRoom strong{font:750 1.45rem var(--display)}
+.prRoom>div{margin-top:12px}
+.prRoom>div span{display:flex;align-items:center;gap:5px;color:#ccc3d9}
+.prRoom>div:last-child{font-size:12px;color:#ccc3d9}
+.prRoom>div:last-child span{color:#58ebc6}
+.prRoom svg{width:15px}
+.prHud .prRoom small,.prHud .prInfo small,.prHud .prQueue strong button{
+ font:500 12px var(--display);border-radius:8px;border:1px solid #aa75d870;
+ background:#40265766;color:#e3beff;padding:5px 10px;text-transform:capitalize;
+}
+.prHud .prPlayer{
+ left:50%;top:16px;transform:translateX(-50%);width:41%;display:grid;
+ grid-template-columns:18% minmax(0,1fr);gap:4px 12px;align-items:center;
+}
+.prCover{
+ aspect-ratio:1;border-radius:12px;border:1px solid #ffffff42;
+ background:radial-gradient(circle,#0e0c1b 28%,#f349c1 32%,#82286e 37%,#311736 52%,#151328 73%);
+}
+.prInfo{min-width:0}
+.prInfo b,.prQueue .prRow span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.prInfo b{font:700 1.1rem var(--display);margin-top:5px}
+.prInfo input[type=range]{flex:1;height:20px}
+.prInfo input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#cf79ff var(--amount),#52445e var(--amount))}
+.prWave,.prLevel span{display:flex;align-items:center;gap:3px}
+.prWave i,.prLevel i{width:3px;border-radius:5px;background:linear-gradient(#f1bbff,#aa4dee)}
+.prWave i{width:2px}
+.prTransport{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px}
+.phaseLive .prTransport button.plain{width:32px;height:32px;border-radius:10px}
+.prTransport button[aria-pressed=true]{color:#db96ff;background:#a449eb33}
+.phaseLive .prTransport button.prPlay{
+ background:linear-gradient(145deg,#803baa,#462069);border:1px solid #d896ff;
+ box-shadow:0 0 15px #992cf673;width:38px;height:38px;
+}
+.prQueue{right:18px;max-height:164px;overflow:auto}
+.prQueue strong{margin-bottom:5px;font-size:15px}
+.phaseLive .prQueue .prRow{width:100%;justify-content:flex-start;gap:8px;height:30px;font-size:13px}
+.prRow small{margin-left:auto}
+.phaseLive .prLoad button{font-size:12px;padding:6px;border-radius:7px}
+.prLoad button{color:#d79cff}
+.phaseLive .prMap{
+ position:absolute;right:36px;top:31%;width:clamp(125px,15%,174px);height:auto;
+ background:#100c1edb;border-radius:50%;border:1px solid #ce9dff91;box-shadow:0 0 0 6px #19102799;
+}
+.prMap text{text-anchor:middle;font:bold 9px sans-serif;fill:#fff}
+.phaseLive .prLevel{
+ bottom:101px;left:50%;transform:translateX(-50%);border-radius:50px;
+ display:flex;gap:20px;align-items:center;justify-content:center;padding:15px 29px;
+}
+.prLevel small{position:absolute;top:-13px;background:#20152d;border:1px solid #aa78cf70;padding:4px 12px;border-radius:20px;white-space:nowrap}
+.prLevel span:nth-of-type(2){order:3;transform:scaleX(-1)}
+.phaseLive .prLevel svg{width:36px;height:36px;padding:6px;border-radius:50%;border:1px solid #de9cff70;color:#eac6ff}
+.phaseLive .venue .stageTop{top:auto;bottom:17px;left:auto;right:16px}
+.phaseLive .stageTop .indicator,.phaseLive .stageBottom>div{display:none}
+.phaseLive .venue .stageBottom{right:auto;bottom:16px}
+.phaseLive .stageBottom button,.phaseLive .stageTop button{border-radius:11px}
+.phaseLive .reactions{bottom:34%;left:29%}
+.phaseLive .phaseDrawer{top:14px;bottom:80px;height:fit-content;max-height:calc(100% - 100px)}
+.phaseLive .phaseRoster{max-height:145px}
+.phaseLive .phaseRoster>div{margin-top:6px}
+.phaseLive .phaseRoster img{width:24px;height:24px}
+.phaseLive .phaseWheel button.wheelAction svg{width:26px;height:26px}
+@container (max-width:1050px){
+ .phaseLive .prWave,.phaseLive .stageTop .lookButton span{display:none}
+ .phaseLive .prHud .prCard,.phaseLive .phaseRoster{padding:10px}
+ .phaseLive .prPlayer{width:39%}
+ .phaseLive .phaseWheel{scale:.85;transform-origin:bottom right}
+}
+@container (max-width:800px){
+ .phaseLive .prRoom,.phaseLive .prMap,.phaseLive .prLevel{display:none}
+ .phaseLive .prPlayer{left:12px;transform:none;width:55%}
+ .phaseLive .prQueue{right:12px;width:40%}
+ .phaseLive .phaseRoster{left:12px;top:190px;width:200px}
+ .phaseLive .stageBottom button,.phaseLive .stageTop button{padding:0 6px;font-size:12px;gap:4px}
+ .phaseLive .venue .stageTop{right:9px}
+ .phaseLive .venue .stageBottom{left:9px}
+ .phaseLive .stageBottom button svg{display:none}
+}
+@container (max-width:570px){
+ .phaseLive .prPlayer{width:calc(100% - 24px);top:10px}
+ .phaseLive .prQueue{top:170px;width:44%;max-height:125px}
+ .phaseLive .phaseRoster{width:46%;top:170px;max-height:125px}
+ .phaseLive .phaseWheel{scale:.65;bottom:125px;right:10px}
+ .phaseLive .prRow small,.phaseLive .phaseRoster strong svg{display:none}
+ .phaseLive .prQueue strong{font-size:11px}
+ .phaseLive .prQueue strong button{font-size:10px;padding:3px}
+ .phaseLive .prLoad{flex-wrap:wrap;gap:0}
+ .phaseLive .venue .stageTop{bottom:61px;right:12px}
+ .phaseLive .venue .stageBottom{bottom:10px;left:12px}
+ .phaseLive .phaseDrawer{max-height:calc(100% - 130px)}
+ .phaseLive .prCover{max-width:56px}
+ .phaseLive .reactions{bottom:46%}
+}
+@media(max-height:570px){
+ .phaseLive .expanded :is(.phaseRoster,.prMap,.prLevel,.prQueue,.prRoom){display:none}
+ .phaseLive .venue.expanded .phaseWheel{scale:.6;transform-origin:bottom right;bottom:75px}
+}
