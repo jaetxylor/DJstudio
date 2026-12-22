@@ -7,14 +7,9 @@ import {Library} from './library'
 import {Join,RoomPanel} from './room'
 import {rooms} from './venue-ui'
 import {parseInvite} from './invite.js'
+import {avatar} from './avatar.js'
+import {Modal} from './modal'
 import {connect,defaultShow} from './live'
-function Modal({title,close,children}){
- const ref=useRef(null)
- useEffect(()=>{const el=ref.current;el.showModal();return()=>el.close()},[])
- return <dialog ref={ref} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
-  <div className="modal"><div className="modalHead"><h2>{title}</h2><button className="plain icon" aria-label="Close" onClick={close}><X/></button></div>{children}</div>
- </dialog>
-}
 function Headphone({bus,deck,refresh,close,notify}){
  const [devices,setDevices]=useState([])
  const devicesApi=typeof navigator!=='undefined'?navigator.mediaDevices:null
@@ -74,7 +69,7 @@ export default function App(){
  useEffect(()=>{
   try{
    const v=localStorage.getItem('phase-appearance')
-   if(v!==null&&/^[0-5]$/.test(v))bus.appearance=bus.show.look=+v
+   if(v&&avatar(+v))bus.appearance=bus.show.look=+v
   }catch{}
   // Keep the invite through refresh and in-app browser handoff to Safari.
   const joinCode=parseInvite(location.href)

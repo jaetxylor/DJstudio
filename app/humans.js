@@ -1,6 +1,7 @@
 // Phase's six fitted wardrobes. Each outfit and its wearer share a single
 // skinned draw call. Offsets, bone order and optional headset are in the file.
 import * as THREE from 'three';
+import {avatar, outfits} from './avatar.js';
 
 const TAU = Math.PI * 2;
 const { sin, cos, min, max } = Math;
@@ -20,7 +21,7 @@ function model(look) {
 
 function rigged(buffer, dj) {
   const headerLength = new DataView(buffer).getUint32(0,true);
-  const {rig, count, tri, plainCount, plainTri} = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,headerLength)));
+  const {rig, count, tri, cuts, plainCount, plainTri} = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,headerLength)));
   const vertices = dj ? count : plainCount;
   const offset = 4+headerLength;
   const q = new Int16Array(buffer, offset, vertices*3);
@@ -28,14 +29,11 @@ function rigged(buffer, dj) {
   const indices = new Uint8Array(buffer,offset+count*9,vertices*4);
   const weights = new Uint8Array(buffer,offset+count*13,vertices*4);
   const triangles = new Uint16Array(buffer,offset+count*17+(count%2), (dj ? tri : plainTri)*3);
-  const positions = new Float32Array(q.length), colors = new Float32Array(q.length);
-  for (let i=0; i<q.length; i++) {
-    positions[i] = q[i]*.0001;
-    colors[i] = Math.pow(rgb[i]/255,2.2);
-  }
+  const positions = new Float32Array(q.length);
+  for (let i=0; i<q.length; i++) positions[i] = q[i]*.0001;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
-  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(q.length),3));
   geo.setAttribute('skinIndex',new THREE.BufferAttribute(indices,4));
   geo.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4,true));
   geo.setIndex(new THREE.BufferAttribute(triangles,1));
@@ -61,14 +59,98 @@ function rigged(buffer, dj) {
   const hip = bones[0].position.clone();
   const simplified = new Uint16Array(buffer,triangles.byteOffset+tri*6);
   const headgear = dj ? triangles.subarray(plainTri*3) : null;
-  return {body, bones, hip, rgb, simplified, headgear};
+  return {body, bones, hip, designed:rgb, cuts, simplified, headgear};
+}
+
+// Every pair of trousers is one 886-vertex run inside the clothes; the rest is the top.
+const TROUSERS = [9474,10215,11486,9837,9862,10215];
+// Their waistband is the hem of the top, at the same places in every run.
+const HEM = new Set([2,3,6,7,97,98,199,230,231,327,328,343,344,362,363,448,449,497,498,518,519,523,641,642,643,651,652,653,654,655,656,657,658,659,883,884]);
+
+// Repaint the top from its own light and dark, so folds and checks survive.
+function dress(actor, {who, outfit}) {
+  const {body, designed, cuts} = actor;
+  const rgb = actor.rgb = designed.slice(), paint = outfits[outfit][1];
+  if (paint) {
+    const tone = i => .3*designed[i]+.59*designed[i+1]+.11*designed[i+2];
+    const top = [];
+    for (let v=cuts[1]; v<cuts[2]; v++) {
+      const n = v-TROUSERS[who];
+      if (n<0||n>=886||HEM.has(n)) top.push(v*3);
+    }
+    const mean = top.reduce((sum,i)=>sum+tone(i),0)/top.length;
+    for (const i of top) for (let j=0; j<3; j++) rgb[i+j] = min(255,paint[j]*min(1.4,tone(i)/mean));
+  }
+  const color = body.geometry.attributes.color;
+  for (let i=0; i<rgb.length; i++) color.array[i] = Math.pow(rgb[i]/255,2.2);
+  color.needsUpdate = true;
+  actor.outfit = outfit;
+  actor.lod = null;
+}
+
+const DANCES = ['dance','shuffle','pump','robot'];
+// Robot holds, one per beat: each arm's lift, elbow bend and elbow turn, then chest and head.
+const HOLDS = [
+  [1.5,0,1.5, 1.5,0,-1.5, .2,-.6], [1.5,0,-1.5, 1.5,0,1.5, -.2,.6],
+  [.15,-1.5,0, 1.5,0,1.5, -.4,.5], [1.5,0,1.5, .15,-1.5,0, .4,-.5],
+];
+
+// Signature dances, laid over the groove by weight.
+function perform(b, hip, style, w, beat) {
+  const turn = (i,x,y,z) => { const r=b[i].rotation; r.set(mix(r.x,x,w),mix(r.y,y,w),mix(r.z,z,w)); };
+  const thighLength = b[15].position.length(), shinLength = b[17].position.length();
+  const hit = .5+.5*cos(TAU*beat), sway = sin(Math.PI*beat);
+  let side=0, hop=0, reach=0;
+  // Bend one leg, keep its sole level, and note how far it reaches down.
+  const leg = (i,knee,swing) => {
+    const thigh=swing-.5*knee;
+    turn(13+i,thigh,.036*(1-i*2),-side*1.18);
+    turn(15+i,knee,0,0);
+    turn(17+i,-knee-thigh,0,side*1.18);
+    reach=max(reach,thighLength*cos(thigh)+shinLength*cos(thigh+knee));
+  };
+  const arm = (i,forward,open,bend,twist) => {
+    const s=1-i*2;
+    turn(7+i,forward,0,s*(open-.695));
+    turn(9+i,bend,0,s*twist);
+  };
+  if (style==='shuffle') {
+    const run = cos(Math.PI*beat);
+    hop=.03*Math.abs(sway);
+    for (let i=0;i<2;i++) {
+      const v = run*(1-i*2);
+      leg(i,.3+1.05*max(0,v),-.35*max(0,v)+.42*max(0,-v));
+      arm(i,-.2+.7*v,.25,-1.35,0);
+    }
+    turn(1,.14,-.1*run,0); turn(2,.08,-.16*run,0); turn(4,-.12,.16*run,0);
+  } else if (style==='pump') {
+    side=.045*sin(.5*Math.PI*beat);
+    const lead = min(1,max(0,.5+3*sin(Math.PI*beat/8)));
+    for (let i=0;i<2;i++) {
+      const up = i ? 1-lead : lead;
+      leg(i,.3+.34*hit,0);
+      arm(i,mix(-.25,-.3,up),mix(.3,2.15+.35*(1-hit),up),mix(-1.5,0,up),mix(0,.15+.95*hit,up));
+      for (let j=0;j<4;j++) turn(19+i*4+j,0,0,-1.45*(1-i*2));
+    }
+    turn(1,.04+.08*hit,0,-side); turn(2,.05*hit,.14*(1-2*lead),0); turn(4,-.12+.24*hit,.1*(2*lead-1),0);
+  } else {
+    const count=Math.floor(beat), k=min(1,(beat-count)*4), ease=k*k*(3-2*k);
+    const from=HOLDS[((count-1)%4+4)%4], to=HOLDS[(count%4+4)%4];
+    const h=to.map((v,i)=>mix(from[i],v,ease));
+    leg(0,.2+.25*max(0,h[6]),0); leg(1,.2+.25*max(0,-h[6]),0);
+    arm(0,0,h[0],h[1],h[2]); arm(1,0,h[3],h[4],h[5]);
+    turn(1,0,h[6]*.5,0); turn(2,0,h[6]*.5,0); turn(3,0,h[7]*.5,0); turn(4,0,h[7]*.5,0);
+  }
+  const root=b[0].position;
+  root.set(mix(root.x,hip.x+side,w),mix(root.y,hip.y-thighLength-shinLength+reach+hop,w),mix(root.z,hip.z,w));
 }
 
 // The leg solve keeps both soles planted under weight shifts. Hand gestures
 // and club steps blend out independently so the DJ can return to the decks.
 function pose(actor, p, beat, t, dt, reduced, stride, now) {
   const {bones:b, hip, dj, phase, blends} = actor;
-  const action = !p.until || p.until>now ? p.action : '';
+  let action = !p.until || p.until>now ? p.action : '';
+  if (action==='dance') action = DANCES[avatar(p.look)?.dance||0];
   for (const key in blends) {
     blends[key] = mix(blends[key],action===key ? 1 : 0,1-Math.exp(-dt*11));
   }
@@ -122,11 +204,13 @@ function pose(actor, p, beat, t, dt, reduced, stride, now) {
       b[19+i*4+j].rotation.set(.08+.08*j, -s*(.25+.58*cheer-.14*hands),s*.06);
     }
   }
+  for (const style of DANCES.slice(1)) {
+    if (blends[style]>.001) perform(b,hip,style,blends[style]*amp,beat);
+  }
 }
 
 function actorLook(p) {
-  if (Number.isInteger(p.look) && p.look>=0 && p.look<6) return p.look;
-  return p.id==='dj'||p.role==='dj' ? 0 : p.id==='g2' ? 2 : 1;
+  return avatar(p.look) || avatar(p.id==='dj'||p.role==='dj' ? 0 : p.id==='g2' ? 2 : 1);
 }
 
 export function createHumans(scene) {
@@ -149,11 +233,11 @@ export function createHumans(scene) {
     for (const id of actors.keys()) if (!people.some(p=>p.id===id)) remove(id);
     const delta=min(.1,max(.001,dt||.016));
     for (const p of people) {
-      const id=p.id, dj=id==='dj'||p.role==='dj', look=actorLook(p);
+      const id=p.id, dj=id==='dj'||p.role==='dj', {who,outfit}=actorLook(p);
       const target=positionFor(p);
       if (!target) { remove(id); continue; }
       let actor=actors.get(id);
-      if (actor && (actor.look!==look || actor.dj!==dj || actor.retry<now)) {
+      if (actor && (actor.who!==who || actor.dj!==dj || actor.retry<now)) {
         remove(id);
         actor=null;
       }
@@ -162,13 +246,14 @@ export function createHumans(scene) {
         root.position.set(target.x,target.y,target.z);
         root.name='Phase '+id;
         scene.add(root);
-        actor={root,dj,look,phase:dj?.29:id==='g1'?1.92:4.6,
-          blends:{dance:0,hands:0,jump:0,cheer:0,wave:0}};
+        actor={root,dj,who,phase:dj?.29:id==='g1'?1.92:4.6,
+          blends:{dance:0,shuffle:0,pump:0,robot:0,hands:0,jump:0,cheer:0,wave:0}};
         actors.set(id,actor);
         roots.set(id,root);
-        model(look).then(buffer=>{
+        model(who).then(buffer=>{
           if (actors.get(id)!==actor) return;
           Object.assign(actor,rigged(buffer,dj));
+          dress(actor,actorLook(p));
           pose(actor,p,beat,t,.1,reduced,0,Date.now());
           root.add(actor.body);
         }).catch(()=>{ actor.retry=Date.now()+5000; });
@@ -182,6 +267,7 @@ export function createHumans(scene) {
       root.position.y=target.y;
       root.rotation.y=target.angle||0;
       root.scale.setScalar(target.scale??1);
+      if (actor.body && actor.outfit!==outfit) dress(actor,{who,outfit});
       if (actor.body) pose(actor,p,beat,t,delta,reduced,stride,now);
     }
   }

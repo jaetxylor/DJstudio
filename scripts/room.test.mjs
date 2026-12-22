@@ -3,6 +3,7 @@ import test from 'node:test'
 import {readFileSync, readdirSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {DatabaseSync} from 'node:sqlite'
+import {avatar, dances, names, outfits, pack} from '../app/avatar.js'
 
 // Exercise the real handler and migrations, replacing the Workers binding only.
 const route = readFileSync(new URL('../app/api/room/route.ts', import.meta.url), 'utf8')
@@ -191,4 +192,21 @@ test('the DJ sees the avatar a guest chose on the way in', async t => {
   await request('join', {code: host.code, name: 'Ben', look: 4})
   const {people} = await request('ping', host)
   assert.deepEqual(people.map(p => p.look), [4, 4])
+})
+test('outfit and dance travel with the avatar', async t => {
+  const {host, join} = await start(t)
+  const a = await join('Ana')
+  const last = pack(names.length - 1, outfits.length - 1, dances.length - 1)
+  assert.deepEqual(avatar(last), {who: 5, outfit: 5, dance: 3})
+  for (let n = 0; n <= last; n++) {
+    const {who, outfit, dance} = avatar(n)
+    assert.equal(pack(who, outfit, dance), n)
+  }
+  const seen = async () => (await request('ping', host)).people.find(p => p.slot === a.slot).look
+  await request('listen', {...a, look: last})
+  assert.equal(await seen(), last)
+  // An avatar that does not exist is ignored.
+  assert.equal(avatar(last + 1), null)
+  await request('listen', {...a, look: last + 1})
+  assert.equal(await seen(), last)
 })
