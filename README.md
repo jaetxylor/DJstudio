@@ -47,6 +47,10 @@ The browser sends the actual post-fader stereo mix in 400 ms blocks. Guests join
 
 ## Deployment
 
-This repository is a portable source snapshot. Pushing to GitHub does not publish a site, update the existing live app or run database migrations. The commands above run locally. The hosting configuration keeps the local `DB` binding and omits the original deployment ID.
+[Phase DJ Studio](https://phase-dj-studio.jaetxylor.chatgpt.site) checks `jaetxylor/DJstudio` on the hour, Singapore time. Push to `main` or merge a pull request into `main` to include it in the next check. Feature branches and unmerged pull requests stay off the live site.
+
+The release job compares the latest `main` commit with the [deployed revision](https://phase-dj-studio.jaetxylor.chatgpt.site/phase-release.json). If they differ, it checks TypeScript, runs the test suite, builds the app and verifies the commit again. It skips unchanged revisions and leaves the last working build live if a check fails. Several changes within an hour ship together. If a check fails, push the fix to `main` for the next check.
+
+The schedule is managed in Sites. This repository contains the local `DB` binding. Site identity, deployment credentials and live room data stay outside GitHub. Append new migrations and keep existing migrations unchanged.
 
 To publish independently, configure a Worker with a persistent D1 database bound as `DB`, apply the migrations to that database and serve the built app and its room API together over HTTPS. Set the public invite origin in `app/invite.js` to your own URL and update the expected URL in `scripts/invite.test.mjs` before building. Static hosting alone cannot run the room API.
