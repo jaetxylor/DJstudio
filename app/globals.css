@@ -463,6 +463,7 @@ input[type=checkbox]{accent-color:var(--a);width:17px;height:17px;margin:0}
 .stage{touch-action:pan-y;cursor:grab}
 .expanded .stage{touch-action:none}
 .stage:active{cursor:grabbing}
+.stage.still{cursor:default}
 .venue.hideChrome .stage{cursor:none}
 .stageTop .lookButton,.expanded .stageTop .lookButton{padding-left:6px;gap:8px}
 .lookButton img,.member .fanPic{display:block;background:#202229;border-radius:50%;width:26px;height:26px;object-fit:cover;border:1px solid #ffffff5c}

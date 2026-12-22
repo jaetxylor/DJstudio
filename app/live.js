@@ -131,10 +131,12 @@ export async function connect(bus,options,update,ended){
   })
   cleanup=()=>{listener.close();vol.disconnect();meter.disconnect()}
   room.react=a=>{action=a;pollNow()}
+  const bound=v=>Math.min(1,Math.max(-1,v))
+  room.moveTo=p=>{move={x:bound(p.x),z:bound(p.z)};pollNow()}
   room.walk=(x,z)=>{
+   if(room.stroll)return room.stroll(x,z)
    const p=move||room.people.find(p=>p.slot===room.slot)
    if(!p)return
-   const bound=v=>Math.min(1,Math.max(-1,v))
    move={x:bound(p.x+x),z:bound(p.z+z)};pollNow()
   }
   let busy=false

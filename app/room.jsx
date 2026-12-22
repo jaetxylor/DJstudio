@@ -39,23 +39,25 @@ export function Join({code,join,loading,error}){
 }
 function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
  const frame=room&&!room.host?room.frame:meta(bus),call=room?.status==='stalled'?null:frame?.call
- const venue=['zouk','marquee'].includes(frame?.show?.venue)?frame.show.venue:'prism'
+ const venue=Object.hasOwn(rooms,frame?.show?.venue)?frame.show.venue:'prism',world=!!rooms[venue].world
+ // The walkable world changes its background without loading again.
+ const sceneKey=world?'world':venue
  const rootStage=useRef(null),screen=useStageScreen(rootStage)
  const guest=!!(room&&!room.host)
- const [free,setFree]=useState(false),[available,canExplore]=useState(false),[picking,pick]=useState(false)
+ const [freeCamera,setFree]=useState(false),free=freeCamera&&!world,[available,canExplore]=useState(false),[picking,pick]=useState(false)
  const look=guest?room.look:bus.show.look
  const choose=n=>{
   if(guest)room.look=n
   else bus.show.look=n
   bus.appearance=n;pick(false);refresh()
   try{localStorage.setItem('phase-appearance',String(n))}catch{}
-  if(!free)setCam(guest?(venue==='prism'?'Floor':'Booth'):'Decks')
+  if(!free)setCam(guest?(world?'Walk':venue==='prism'?'Floor':'Booth'):'Decks')
  }
- const cameras=free?(venue==='prism'?['Floor','Booth','Balcony']:['Floor','Booth','Balcony','Gallery']):(venue==='prism'?['Floor','Decks','Rail']:['Floor','Decks','Gallery','Booth','Rail'])
+ const cameras=world?(guest?['Walk','Floor','Decks','Booth']:['Floor','Decks','Booth','Walk']):free?(venue==='prism'?['Floor','Booth','Balcony']:['Floor','Booth','Balcony','Gallery']):(venue==='prism'?['Floor','Decks','Rail']:['Floor','Decks','Gallery','Booth','Rail'])
  const mount=useRef(null),[failed,setFailed]=useState(false)
  const [camera,setCam]=useState('Floor'),[intensity,setIntensity]=useState(.85),[reduced,setReduced]=useState(false),[options,setOptions]=useState(false)
  const props=useRef({});props.current={camera,intensity,reduced}
- useEffect(()=>{setCam(rooms[venue].defaultCamera)},[venue,free])
+ useEffect(()=>{setCam(rooms[sceneKey]?.defaultCamera||(guest?'Walk':'Floor'))},[sceneKey,free,guest])
  useEffect(()=>{setReduced(matchMedia('(prefers-reduced-motion: reduce)').matches)},[])
  useEffect(()=>{
   if(muted3D)return
@@ -67,12 +69,13 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
    setFailed(true);setMuted3D(true)
   }
   root.addEventListener('cluberror',fallback)
-  ;(free?import('./club'):import('./hall')).then(({createClub})=>{
-   if(!disposed)return createClub(root,venue)
+  ;(sceneKey==='world'?import('./world/index.js'):free?import('./club'):import('./hall')).then(({createClub})=>{
+   if(!disposed)return createClub(root,sceneKey,room?.moveTo)
   }).then(scene=>{
    if(!disposed)canExplore(scene?.supportsExplore??true)
    if(disposed){scene?.dispose();return}
    inst=scene
+   if(guest&&scene.stroll)room.stroll=scene.stroll
    function draw(){
     const m=room&&!room.host?room.frame:meta(bus)
     const beat=(m?.beat||0)+(room&&!room.host&&room.frameTime?Math.min(.5,(performance.now()-room.frameTime)/1000)*(m?.bpm||120)/60:0)
@@ -81,11 +84,11 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
    }
    draw();timer=setInterval(draw,65)
   }).catch(()=>{if(!disposed)fallback()})
-  return ()=>{disposed=true;clearInterval(timer);root.removeEventListener('cluberror',fallback);inst?.dispose()}
- },[room,muted3D,bus,venue,free])
+  return ()=>{disposed=true;clearInterval(timer);root.removeEventListener('cluberror',fallback);if(room)room.stroll=null;inst?.dispose()}
+ },[room,muted3D,bus,sceneKey,free])
  const hidden=screen.full&&screen.idle&&!screen.tray&&!options&&!picking
  return <div ref={rootStage} className={'venue'+(screen.full?' expanded':'')+(hidden?' hideChrome':'')} onPointerMove={screen.full?screen.wake:undefined} onPointerDown={screen.full?screen.wake:undefined} onFocus={screen.full?screen.wake:undefined}>
-  <div className="stage" style={{backgroundImage:muted3D?'none':'url(/halls/'+(venue==='marquee'?'midway':venue==='zouk'?'orbit':'prism')+'.webp)'}} role="img" aria-label={rooms[venue].name+' dance floor'} ref={mount}/>
+  <div className={'stage'+(world&&camera!=='Walk'?' still':'')} style={{backgroundImage:muted3D||world?'none':'url(/halls/'+(venue==='marquee'?'midway':venue==='zouk'?'orbit':'prism')+'.webp)'}} role="img" aria-label={rooms[venue].name+' dance floor'+(world&&camera==='Walk'?'. Walk with the arrow keys or W, A, S and D.':'')} ref={mount}/>
   {muted3D&&!call&&<div className="fallback"><AudioLines size={54}/><b>Audio only</b>{failed&&<small>3D is unavailable on this device.</small>}</div>}
   <div className="stageTop"><div className="indicator"><i className={'dot '+(room?.status||'')}/>{room?(room.status==='live'?'LIVE':room.status==='buffering'?'Connecting':room.status==='waiting'?'Waiting':room.status==='paused'?'Paused':'Reconnecting'):'Preview'}</div>
   {!muted3D&&<button className="lookButton" aria-label="My avatar" title="My avatar" onClick={()=>{screen.setTray(false);setOptions(false);pick(!picking)}}><img alt="" src={lookImage(look)}/><span>Avatar</span></button>}
@@ -93,7 +96,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
   {picking&&<Wardrobe current={look} select={choose} close={()=>pick(false)}/>}
   {options&&<div className="options panel"><b>My view</b><label className="check"><input type="checkbox" checked={muted3D} onChange={e=>{setFailed(false);setMuted3D(e.target.checked)}}/>Audio only</label>
    {!muted3D&&<>
-    <label className="select cameraChoice"><Camera/><select aria-label="Camera" value={camera} onChange={e=>setCam(e.target.value)}>{cameras.map(n=><option key={n} value={n}>{({Decks:'DJ close-up',Gallery:'Wide reverse',Booth:'Booth view',Rail:'Side rail',Floor:'Dance floor'})[n]||n}</option>)}</select><ChevronDown/></label>
+    <label className="select cameraChoice"><Camera/><select aria-label="Camera" value={camera} onChange={e=>setCam(e.target.value)}>{cameras.map(n=><option key={n} value={n}>{({Decks:'DJ close-up',Gallery:'Wide reverse',Booth:'Booth view',Rail:'Side rail',Floor:'Dance floor',Walk:'Walk around'})[n]||n}</option>)}</select><ChevronDown/></label>
     {available&&<label className="check"><input type="checkbox" checked={free} onChange={e=>setFree(e.target.checked)}/>Free camera</label>}
     <label className="check"><input type="checkbox" checked={reduced} onChange={e=>setReduced(e.target.checked)}/>Reduced effects</label><label>Intensity<input type="range" min="0" max="1" step=".01" value={intensity} onChange={e=>setIntensity(+e.target.value)}/></label></>}
    <button onClick={()=>setOptions(false)}>Done</button>
@@ -103,7 +106,7 @@ function Venue({bus,room,muted3D,setMuted3D,refresh,play}){
   {call&&<div className="call">{call.text==='Count'?(call.left>1?call.left-1:'DROP!'):call.text}</div>}
   <div className="reactions">{room?.events.map(e=>{const Icon=acts[e.action]||Hand;return <div key={e.id}><Icon/>{e.name} · {reaction[e.action]}</div>})}</div>
   {screen.full&&screen.tray&&<StageTray room={room} bus={bus} refresh={refresh} play={play} close={()=>screen.setTray(false)}/>}
-  <div className="stageBottom"><div><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small></div>
+  <div className="stageBottom"><div><b>{rooms[venue].name}</b><small>{frame?.track||'Waiting for the DJ'}</small>{world&&camera==='Walk'&&!muted3D&&<small className="walkHint">Drag to look. Tap or WASD to walk.</small>}</div>
   {screen.full&&<button onClick={()=>{pick(false);setOptions(false);screen.setTray(!screen.tray)}} aria-label="Venue controls"><SlidersHorizontal/>{room&&!room.host?'Dance':'Show'}</button>}
   {!muted3D&&<button aria-label="Change camera" onClick={()=>{pick(false);setOptions(false);setCam(cameras[(cameras.indexOf(camera)+1)%cameras.length])}}><Camera/>{camera}</button>}
   </div>

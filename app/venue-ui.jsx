@@ -3,7 +3,12 @@ import {ChevronDown, Maximize, Minimize, Disc3, Music2, Volume2, HandMetal, Part
 export const rooms={
  prism:{name:'Prism Room',description:'Original club',color:'#9862ff',defaultCamera:'Floor'},
  zouk:{name:'Orbit',description:'Inspired by Zouk Singapore',color:'#438cff',defaultCamera:'Floor'},
- marquee:{name:'Midway',description:'Inspired by MARQUEE Singapore',color:'#ec429b',defaultCamera:'Gallery'}
+ marquee:{name:'Midway',description:'Inspired by MARQUEE Singapore',color:'#ec429b',defaultCamera:'Gallery'},
+ club:{name:'Neon Club',description:'Walk around',color:'#ec429b',world:true},
+ rooftop:{name:'Rooftop',description:'Walk around',color:'#438cff',world:true},
+ beach:{name:'Beach',description:'Walk around',color:'#ff903e',world:true},
+ forest:{name:'Forest',description:'Walk around',color:'#1beccc',world:true},
+ space:{name:'Space',description:'Walk around',color:'#9862ff',world:true}
 }
 export const acts={dance:Music2,cheer:PartyPopper,wave:Hand,jump:ChevronsUp,hands:HandMetal}
 const swatches=['#9862ff','#ec429b','#1beccc','#438cff','#ff903e']
