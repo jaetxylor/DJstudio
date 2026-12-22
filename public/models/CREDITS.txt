@@ -1,0 +1,17 @@
+Phase | avatar provenance
+
+Six fitted and posed game characters derived from MakeHuman core mesh,
+target, rig, clothing, hair, eye and skin data. MakeHuman Team core assets
+are CC0. Credits include Manuel Bastioni, Jonas Hauquier, Thomas Larsson
+and the MakeHuman community. Core meshes were sourced via the
+makehuman-data 0.0.2 distribution. No executable code from it is included.
+
+https://www.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html
+https://creativecommons.org/publicdomain/zero/1.0/
+
+For Phase, the clothed figures were fitted, their hidden faces removed,
+their materials sampled into vertex colors, and their skeletons retargeted.
+The figures include custom headphones and club wristbands. Each binary
+contains a full skinned mesh and a simplified index buffer computed with
+meshoptimizer. Portraits were rendered in Blender from those figures.

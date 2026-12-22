@@ -1,0 +1,91 @@
+/* Set suggestions use the same track grid and deck colors as the library. */
+.library .pickHeader{border:1px solid #2a403f;background:linear-gradient(103deg,#142624,#141e20 57%,#151b1e);border-radius:13px;padding:15px var(--pad);margin-bottom:14px}
+.pickMain,.pickTrack,.pickControls,.pickMood,.pickHelp,.pickFooter,.pickRating,.pickReason{display:flex;align-items:center}
+.pickMain,.pickHelp,.pickFooter{justify-content:space-between;gap:12px}
+.pickTrack{min-width:0;gap:11px;font-family:var(--display);font-size:1.075rem;letter-spacing:-.023em}
+.pickTrack>svg{color:var(--a);width:22px;height:22px}
+.pickTrack div,.pickGenre,.library .filters .select{min-width:0}
+.pickTrack b,.pickTrack small,.library .pickGenre,.pickGenre small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickTrack b,.pickTrack small,.pickGenre small{display:block}
+.pickTrack small{font:500 .885rem/1.5 'DM Sans Variable',sans-serif;letter-spacing:0;color:#b2c2c5}
+.pickControls{gap:10px;flex-shrink:0}
+.pickControls .select{min-height:40px}
+.pickMood{background:#101416;border-radius:10px;border:1px solid #2f383d;padding:3px;gap:2px}
+.pickMood button.plain{font-size:.875rem;padding:0 13px;min-height:34px;border-radius:7px;color:#c7cdd2}
+.pickMood button[aria-pressed=true]{background:#1f443f;color:var(--a)}
+.pickHelp{font-size:.875rem;color:#acbabe;margin:10px 0 0 33px}
+.pickHelp .plain{color:var(--a);gap:6px}
+.pickHelp .plain svg{width:14px}
+.library .pickFilters{margin-bottom:15px}
+.pickFilters .select select{max-width:220px;text-overflow:ellipsis;font-size:.875rem}
+.pickFilters .select:has(option:checked:not([value=""])){color:var(--a);border-color:#29544e}
+.pickFilters .plain,.library .empty .plain{color:var(--a);min-height:38px;padding-inline:9px}
+.library .libName svg.lucide-lock{width:12px;height:12px;margin-right:4px;vertical-align:-1px}
+.library .libName .tagButton{margin-left:auto;border-radius:9px;width:36px;height:36px;color:#bfe3de;background:#1f3031}
+.library .libName .tagButton:hover{color:var(--a);background:#21433d}
+.library .trackTable .loadBtns button{min-height:38px}
+.library .leadPick{background:linear-gradient(90deg,#162523,transparent 76%);box-shadow:inset 3px 0 var(--a)}
+.pickFooter{padding:0 var(--pad) 10px;font-size:.875rem;color:#c0c5ce}
+.pickReason{gap:9px;flex-wrap:wrap}
+.pickReason b{display:inline-flex;align-items:center;background:#173b36;border:1px solid #285147;border-radius:6px;font-size:.79rem;line-height:1.4;color:var(--a);padding:3px 8px}
+.pickCompact{display:none}
+.pickRating{gap:8px}
+.pickRating button.plain{width:42px;height:36px;border:1px solid #30333b;border-radius:8px;color:#a7adba}
+.pickRating button.plain[aria-pressed=true],.pickRating button.plain:hover{background:#173733;border-color:#2b564e;color:var(--a)}
+.pickRating button.plain:last-child[aria-pressed=true]{color:var(--b);background:#38291d;border-color:#61412d}
+.pickRating svg,.library .tagButton svg{width:16px;height:16px}
+.editTags{width:min(94vw,500px)}
+.editTags .modal p{margin:15px 0;font-size:.9rem}
+.tagFields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
+.tagFields .field{grid-column:span 2;margin-bottom:0}
+.tagFields .field:nth-of-type(-n+2){grid-column:span 3}
+.tagFields .field input{min-width:0;padding-inline:10px}
+.tagFields .select{background:#101115;min-height:46px}
+.tagFields .select select{padding-left:10px;font-size:1rem}
+.editTags .modal .wide{margin-top:20px}
+@media(max-width:900px){
+ .pickMain{flex-wrap:wrap;gap:10px}
+ .pickControls{width:100%;justify-content:space-between}
+ .pickControls .select{min-width:100px}
+ .pickControls .select select{padding-left:9px;padding-right:23px}
+ .pickControls .select svg{right:6px}
+ .pickHelp{margin-left:0}
+ .pickMood{margin-left:auto}
+ .pickFilters .select select{max-width:170px}
+}
+@media(max-width:730px){
+ .pickTrack{font-size:1rem}.pickTrack small{font-size:.8125rem}
+ .pickControls{flex-wrap:wrap;gap:7px}
+ .pickControls .select{min-width:88px;flex:1}
+ .pickMood{flex:2}
+ .pickMood button.plain{padding:0 8px;flex:1}
+ .pickHelp{font-size:.84rem;line-height:1.45;flex-wrap:wrap;gap:5px}
+ .library .pickFilters{gap:7px}
+ .library .pickFilters .select{flex:1 1 90px;min-height:40px}
+ .pickFilters .select select{max-width:none;padding-inline:7px 22px;font-size:.8125rem}
+ .pickFilters .select svg{right:5px}
+ .library .trackRow{grid-template-columns:minmax(0,1fr) 46px 29px 80px}
+ .library .libName .tagButton{min-width:31px;width:31px}
+ .library .libName:has(.tagButton) .cover{display:none}
+ .library .trackTable .loadBtns{gap:4px}
+ .library .trackTable .loadBtns button{min-height:40px}
+ .pickFooter{padding:0 10px 12px;align-items:flex-start;gap:8px}
+ .pickReason{gap:5px 8px;font-size:.8125rem;line-height:1.5}
+ .pickCompact:not(:empty){display:inline;color:#cce1e4}
+ .pickRating{gap:4px}
+ .pickRating button.plain{width:38px;height:40px}
+ .editTags .modal{padding:18px}
+ .tagFields{gap:12px 9px}
+ .tagFields .field{font-size:.83rem}
+ .tagFields .select select{font-size:.88rem;padding-right:17px}
+ .tagFields .select svg{right:5px}
+}
+@media(max-width:390px){
+ .pickMood button.plain{padding:0 6px;font-size:.8rem}
+ .pickControls .select{font-size:.8rem}
+ .pickHelp{font-size:.8125rem}
+ .library .pickFilters .select{flex-basis:97px}
+ .library .trackRow{grid-template-columns:minmax(0,1fr) 42px 28px 74px}
+}
+.library .pickScope{padding-inline:11px;min-height:38px;font-size:.875rem}
+.library .pickScope svg{width:15px}

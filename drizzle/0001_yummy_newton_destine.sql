@@ -1,0 +1,1 @@
+ALTER TABLE `fans` ADD `look` integer;

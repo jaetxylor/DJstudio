@@ -1,0 +1,71 @@
+.playlistLead,.spotifyLead,.playlistTitle,.playlistActions,.listChoices,.listSong,.listPlay,.listIdentity,.listIdentity a,.listProgress,.sources a.openSpotify,.playlistBody p a{
+ display:flex;align-items:center;gap:12px
+}
+.playlistLead{
+ margin:17px 0 16px;padding:16px 17px;border:1px solid #2e403a;background:#151f1c;
+ border-radius:12px;justify-content:space-between
+}
+.spotifyLead small,.playlistToggle small,.listIdentity small{display:block;margin-top:3px;font-size:.875rem;line-height:1.45}
+.spotifyLead .srcMark svg{width:32px;height:32px}
+.sources .connectPlaylist{border-color:#435e4f;background:#20372c;color:#aff6cd;min-height:44px}
+.sources .connectPlaylist:hover{background:#254634}
+.linkedPlaylist{border-top:1px solid var(--line);padding:16px 0 0;margin-top:16px}
+.playlistTitle{gap:16px}
+.sources .playlistToggle{min-width:0;flex:1;justify-content:flex-start;text-align:left;min-height:44px}
+.playlistToggle b{font-size:1rem}
+.playlistToggle>span:nth-child(2),.listIdentity>div{min-width:0}
+.playlistToggle b,.playlistToggle small,.listIdentity b,.listIdentity small{min-width:0;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.playlistToggle small{margin-top:2px}
+.playlistToggle .srcMark svg{width:25px;height:25px}
+.playlistToggle>svg{width:16px;color:var(--sub)}
+.sources a.openSpotify,.playlistBody p a{gap:6px;font-size:.875rem;color:#83eab2;white-space:nowrap}
+.sources a.openSpotify{min-height:40px}
+.playlistBody p a{display:inline-flex}
+.sources a.openSpotify:hover,.playlistBody a:hover{text-decoration:underline}
+.playlistBody a svg,.sources a.openSpotify svg{width:14px;height:14px}
+.playlistBody{padding:13px 0 4px}
+.sources .playlistBody p{font-size:.89rem;line-height:1.55;margin:10px 0 0;color:var(--sub)}
+.playlistActions,.listChoices{gap:10px 14px;flex-wrap:wrap}
+.playlistActions button,.listChoices button,.listSong button{min-height:40px;font-size:.875rem}
+.sources .playlistActions .listSuggest{color:var(--a);margin-left:auto}
+.playlistActions button.plain{color:var(--sub)}
+.listChoices,.listProgress{margin:12px 0}
+.listChoices small{width:100%}
+.listChoices .select,.playlistActions .search{flex:1;min-width:190px}
+.listChoices .select select{min-width:0;max-width:100%;height:40px;text-overflow:ellipsis}
+.listProgress{color:var(--a);font-size:.89rem}
+.listSong{justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;gap:10px}
+.listSong:first-of-type,.playlistActions+.listSong,.listSearch+.listSong,.playlistBody input[type=file]+.listSong{margin-top:12px}
+.listSong .listPlay{gap:10px}
+.listSong .loadBtns{width:92px}
+.listSong .loadBtns button{min-height:38px}
+.listPlay small{font-size:.875rem;white-space:nowrap}
+.listIdentity{min-width:0;font-size:.92rem;gap:10px}
+.listIdentity a{gap:6px}
+.listIdentity>span{color:var(--soft);font-size:.82rem;min-width:1.4em;text-align:center}
+.listSearch{width:100%;margin-top:14px;background:#111317}
+.listSearch input,.playlistActions .search input{width:100%;font-size:1rem}
+@media(max-width:730px){
+ .playlistLead{align-items:stretch;flex-direction:column;padding:13px 12px}
+ .spotifyLead .srcMark svg{width:27px;height:27px}
+ .playlistTitle{gap:8px;display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .playlistTitle .icon{grid-area:1/2}
+ .sources .openSpotify{margin-left:34px}
+ .sources .playlistToggle{gap:8px}
+ .playlistActions{gap:8px}
+ .playlistActions button,.listChoices button,.listSong button,.listSong .loadBtns button{min-height:42px}
+ .playlistActions button:not(.plain){flex:1;padding:0 12px}
+ .playlistActions button.plain{padding:0 4px}
+ .listChoices .select{flex-basis:100%}
+ .listSong{flex-wrap:wrap;gap:7px}
+ .listIdentity{flex:1}
+ .listPlay{justify-content:space-between;width:100%}
+ .listPlay small{margin-right:auto}
+ .listSong button:not(.plain){padding:0 10px}
+ .playlistBody .listPlay .loadBtns{width:98px}
+}
+@media(max-width:390px){
+ .playlistActions button:not(.plain){width:100%;flex:auto}
+ .sources .playlistLead .plain{min-height:38px}
+ .listSong .listPlay{gap:6px}
+}
